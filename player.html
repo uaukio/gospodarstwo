@@ -242,7 +242,7 @@ async function poll(){
    const st=await API.get(`rooms/${P.room}/state`);P.err=0;
    if(st){
      const needRes=st.phase==='closed'||st.phase==='end'||(st.phase==='open'&&st.round>1&&!P.res[st.round-1]);
-     if(needRes){const r=await API.get(`rooms/${P.room}/res`);if(r)Object.keys(r).forEach(k=>P.res[k]=r[k]);
+     if(needRes){const r=await API.get(`rooms/${P.room}/res`);if(r)Object.keys(r).forEach(k=>{if(r[k])P.res[k]=r[k]});
        const o=await API.get(`rooms/${P.room}/own`);if(o)Object.keys(o).forEach(k=>{if(o[k]&&o[k][P.code])P.own[k]=o[k][P.code]})}
      if(st.phase==='open'&&P.sentRound!==st.round&&P.restored!==st.round){P.restored=st.round;const m=await API.get(`rooms/${P.room}/plans/${st.round}/${P.code}`);
        if(m){P.plan={pszenica:m.p||0,rzepak:m.r||0,ziemniaki:m.z||0};P.sentRound=st.round;P.editing=false}}
