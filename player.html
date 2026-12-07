@@ -1,0 +1,316 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gospodarstwo – gra rynkowa</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Playfair+Display:wght@700;900&display=swap">
+<style>
+[hidden]{display:none!important}
+/* Układ: jedna kolumna dla telefonu i laptopa. Scena pogody u góry, gazeta, rynek, mapa pola, uprawy, dolny pasek z kosztem i przyciskiem. */
+:root{
+  --bg:#ECEFEA; --surface:#F8F9F6; --ink:#1B241F; --muted:#5B685F; --line:#CBD3CA;
+  --accent:#2C6A4D; --accent-ink:#FFFFFF; --warn:#A8461F; --good:#2C6A4D; --bad:#A8461F;
+  --c-psz:#B87A0A; --c-rze:#3E8A2E; --c-zie:#8A4FA3; --soft:#E1E7DF; --soil:#9C8A70; --paper:#FBF7EC; --paper-ink:#2B2A26; --paper-line:#D8CFB8;
+  --f-display:"Archivo","Arial Narrow",Arial,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141B17; --surface:#1C2620; --ink:#E7EEE8; --muted:#9AA99F; --line:#33423A;
+  --accent:#6FC49A; --accent-ink:#0F1A14; --warn:#E58A5E; --good:#6FC49A; --bad:#E58A5E;
+  --c-psz:#E8B64A; --c-rze:#8FCB66; --c-zie:#CB9DE0; --soft:#243029; --soil:#6B5D4A; --paper:#26261F; --paper-ink:#ECE8DA; --paper-line:#46443A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141B17; --surface:#1C2620; --ink:#E7EEE8; --muted:#9AA99F; --line:#33423A;
+  --accent:#6FC49A; --accent-ink:#0F1A14; --warn:#E58A5E; --good:#6FC49A; --bad:#E58A5E;
+  --c-psz:#E8B64A; --c-rze:#8FCB66; --c-zie:#CB9DE0; --soft:#243029; --soil:#6B5D4A; --paper:#26261F; --paper-ink:#ECE8DA; --paper-line:#46443A; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);padding-block:12px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3{font-family:var(--f-display);font-stretch:85%;margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:32px;font-weight:800;letter-spacing:-.01em} h2{font-size:22px;font-weight:700} h3{font-size:17px;font-weight:700}
+p{margin:0} .muted{color:var(--muted)} .small{font-size:13px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.label{font:600 11px/1.2 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+button{font:600 15px var(--f-body);border-radius:6px;padding:12px 18px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;min-height:44px}
+button.ghost{background:transparent;color:var(--accent)} button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],select{font:inherit;padding:11px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center} .row>*{min-width:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px} @media(max-width:700px){.grid3{grid-template-columns:1fr}}
+.status{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.status div{background:var(--surface);padding:9px 12px;display:flex;flex-direction:column;gap:3px}
+.status b{font:500 19px var(--f-mono)}
+.dots{display:flex;gap:5px}.dots i{flex:1;height:5px;border-radius:3px;background:var(--line)}.dots i.on{background:var(--accent)}.dots i.cur{background:var(--c-psz)}
+.scene{position:relative;border-radius:8px;overflow:hidden;line-height:0}.scene svg{width:100%;height:auto;display:block}
+.scene .cap{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;line-height:1.3;color:#fff;background:linear-gradient(transparent,rgba(10,20,15,.72));display:flex;justify-content:space-between;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.scene .cap b{font:700 20px var(--f-display);font-stretch:85%}
+.paper{background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.paper .mast{font:800 13px var(--f-display);font-stretch:75%;letter-spacing:.18em;text-transform:uppercase;border-bottom:2px solid var(--paper-ink);padding-bottom:6px;display:flex;justify-content:space-between}
+.item{display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--paper-line);padding-bottom:8px}.item:last-child{border:0;padding:0}
+.tag{font:600 10.5px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--warn)}
+.tag.pol{color:#2A5E9B}.tag.rynek{color:var(--c-zie)}.tag.gosp{color:var(--c-rze)}
+:root[data-theme="dark"] .tag.pol,:root:not([data-theme="light"]) .tag.pol{filter:brightness(1.5)}
+.item b{font:700 16px var(--f-display);font-stretch:90%}
+.crop{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:8px;padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:9px}
+.crop h3{color:var(--c)} .kv{display:flex;justify-content:space-between;gap:8px;font-size:13px} .kv span:last-child{font-family:var(--f-mono);text-align:right}
+input[type=range]{width:100%;accent-color:var(--c,var(--accent));height:28px}
+.stepper{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}.stepper button{padding:0;font-size:20px}
+.stepper b{text-align:center;font:500 22px var(--f-mono)}
+.ticks{display:flex;justify-content:space-between;font:11px var(--f-mono);color:var(--muted);padding:0 4px;margin-top:-6px}.ticks .rec{color:var(--ink);font-weight:700;text-decoration:underline}
+.out4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:11px}.out4 div{background:var(--soft);border-radius:8px;padding:5px 2px;display:flex;flex-direction:column;gap:1px;align-items:center}.out4 b{font:500 13px var(--f-mono)}
+table{border-collapse:collapse;width:100%;font-size:13.5px} th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right} th:first-child,td:first-child{text-align:left}
+th{font:600 11px var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.scroll{overflow-x:auto} .pos{color:var(--good)} .neg{color:var(--bad)}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.opt input{margin-top:4px;accent-color:var(--accent);width:18px;height:18px} .opt:has(input:checked){border-color:var(--accent);background:var(--soft)}
+.ok{color:var(--good);font-weight:600} .bad{color:var(--bad);font-weight:600}
+textarea{width:100%;min-height:110px;font:12px var(--f-mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);z-index:5;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.dock>div{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.dock .info{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}.dock .info b{font:500 17px var(--f-mono)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px}.legend span{display:flex;gap:6px;align-items:center}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+svg.field text{font:600 10px var(--f-body)}
+
+/* ===== v3.1: warstwa wizualna ===== */
+.hud{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.hud .stats{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hud .stats div{display:flex;flex-direction:column;gap:1px}.hud b{font:500 18px var(--f-mono)}
+.av{width:52px;height:52px;flex:none;border-radius:50%;overflow:hidden;line-height:0}
+.wx{border-radius:14px;color:#fff;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.wx-top{display:flex;gap:12px;align-items:center}.wx-top .ic{flex:none;line-height:0}
+.wx-name{font:800 28px var(--f-display);font-stretch:80%;line-height:1}.wx-meta{font-size:13px;opacity:.92;margin-top:3px}
+.wx .gauge{margin-left:auto;text-align:center;font-size:10.5px;line-height:1.1;opacity:.95;flex:none}
+.wx-crops{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chipw{background:rgba(255,255,255,.18);border-radius:10px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
+.chipw b{font:600 17px var(--f-mono)}
+.chipw span{opacity:.95}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:700px){.tiles{grid-template-columns:1fr}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;border-top:5px solid var(--c)}
+.tile .top{display:flex;align-items:center;gap:8px}.tile .top svg{flex:none}
+.tile .pr{font:600 24px var(--f-mono);line-height:1}.tile .dl{font:600 12px var(--f-mono)}
+.rep{display:grid;grid-template-columns:28px 1fr 46px;gap:8px;align-items:center}
+.rep svg.bar{width:100%;height:24px}
+.feat{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(max-width:560px){.feat{grid-template-columns:1fr}}
+.feat>div{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:10px;padding:10px}
+.feat svg{flex:none}.feat b{font:700 14px var(--f-display);font-stretch:90%;display:block}.feat span{font-size:12.5px;color:var(--muted);line-height:1.35}
+/* gazeta */
+.paper{padding:0;gap:0;overflow:hidden}
+.paper .mast{display:block;border:0;padding:12px 14px 6px;text-align:center}
+.paper .mast .big{font:900 30px/1 'Playfair Display',Georgia,serif;letter-spacing:.02em;text-transform:none}
+.paper .mast .sub{display:flex;justify-content:space-between;font:600 10.5px var(--f-body);letter-spacing:.12em;text-transform:uppercase;border-top:3px double var(--paper-ink);border-bottom:1px solid var(--paper-ink);margin-top:8px;padding:4px 0}
+.lead{display:flex;gap:12px;padding:12px 14px;border-bottom:1px solid var(--paper-line);align-items:flex-start}
+.lead .pic{flex:none;width:76px;height:76px;border-radius:6px;background:rgba(0,0,0,.05);display:flex;align-items:center;justify-content:center}
+.lead b,.nws b{font:700 19px/1.15 'Playfair Display',Georgia,serif;display:block;margin:2px 0 4px}
+.lead .t,.nws .t{font-size:13.5px;line-height:1.4}
+.nws-wrap{display:grid;grid-template-columns:1fr 1fr}@media(max-width:560px){.nws-wrap{grid-template-columns:1fr}}
+.nws{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--paper-line);align-items:flex-start}
+.nws:nth-child(odd){border-right:1px solid var(--paper-line)}@media(max-width:560px){.nws:nth-child(odd){border-right:0}}
+.nws b{font-size:15.5px}.nws svg{flex:none}
+/* wyniki */
+.hero{position:relative}.hero .av{position:absolute;left:12px;top:12px;border:3px solid rgba(255,255,255,.9);width:58px;height:58px}
+.rc{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:9px}
+.rc .hd{display:flex;align-items:center;gap:10px}.rc .hd b{font:700 17px var(--f-display);font-stretch:90%}
+.pill{margin-left:auto;font:700 13px var(--f-mono);padding:5px 10px;border-radius:99px;white-space:nowrap}
+.pill.p{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}.pill.n{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}.pill.z{background:var(--soft);color:var(--muted)}
+.bars{display:grid;grid-template-columns:78px 1fr 48px;gap:4px 8px;align-items:center;font-size:12px}
+.bars .tr{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}.bars .tr i{display:block;height:100%;border-radius:6px;background:var(--c)}
+.bars .tr i.exp{background:repeating-linear-gradient(135deg,var(--c) 0 5px,transparent 5px 9px);opacity:.55}
+.bars .v{font:500 12.5px var(--f-mono);text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip2{display:flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;border-radius:99px;background:var(--soft);font:600 12px var(--f-body)}
+.chip2 svg{flex:none}.chip2 b{font-family:var(--f-mono);font-weight:600}
+.flow{display:grid;grid-template-columns:120px 1fr 56px;gap:6px 8px;align-items:center;font-size:13px}
+.flow .tr{height:16px;position:relative}.flow .tr i{position:absolute;top:0;height:100%;border-radius:4px}
+.flow .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--muted);opacity:.6}
+.flow .v{font:500 13px var(--f-mono);text-align:right}
+.adv{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:10px 12px}.adv .av{width:46px;height:46px}.adv p{font-size:13.5px;line-height:1.4}
+.pending{display:flex;gap:10px;align-items:center;border:1.5px dashed var(--c-rze);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--c-rze) 8%,transparent)}
+.pending p{font-size:13.5px;line-height:1.4}.pending svg{flex:none}
+.meter{display:flex;gap:3px;align-items:flex-end;height:22px}.meter i{flex:1;border-radius:2px;background:var(--line);height:40%}.meter i.on{background:var(--c);height:100%}.meter i.rec{outline:2px solid var(--ink);outline-offset:1px}
+.out4 svg{display:block;margin:0 auto}
+@media (prefers-reduced-motion:no-preference){main>*{animation:in .3s ease-out}@keyframes in{from{opacity:0;transform:translateY(5px)}}}
+
+.timer{font:600 22px var(--f-mono)} .timer.low{color:var(--bad)}
+.badge{display:inline-block;font:700 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--c-psz);color:#fff}
+.dock .btnrow{display:flex;gap:10px;align-items:center}
+</style></head><body><main id="app"></main>
+<script>
+// ---- API: Firebase Realtime Database przez REST (lub lokalny mock o tym samym interfejsie) ----
+const DEFAULT_DB="https://gospodarstwo-gra-default-rtdb.europe-west1.firebasedatabase.app"; // wstawiane przy budowaniu
+const API={base:(new URLSearchParams(location.search).get('db')||DEFAULT_DB).replace(/\/+$/,''),
+ async req(m,p,v){const r=await fetch(`${API.base}/${p}.json`,{method:m,cache:'no-store',headers:v===undefined?{}:{'Content-Type':'application/json'},body:v===undefined?undefined:JSON.stringify(v)});if(!r.ok)throw new Error(r.status);return r.json()},
+ get:p=>API.req('GET',p),put:(p,v)=>API.req('PUT',p,v),patch:(p,v)=>API.req('PATCH',p,v),del:p=>API.req('DELETE',p),
+ offset:0, // różnica: czas serwera - czas lokalny
+ async sync(path){const t0=Date.now();await API.put(path,{'.sv':'timestamp'});const v=await API.get(path);const t1=Date.now();API.offset=v-(t0+t1)/2;return API.offset},
+ now:()=>Date.now()+API.offset};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+const CROPS=['pszenica','rzepak','ziemniaki'],NAME={pszenica:'Pszenica',rzepak:'Rzepak',ziemniaki:'Ziemniaki'},LAND=20,PRACTICE=2,ROUNDS=10,K={pszenica:6,rzepak:9,ziemniaki:12},Y={pszenica:6,rzepak:3.5,ziemniaki:26};
+const nz=x=>Number.isFinite(x)?x:0;
+function wIcon(w,s=48){const sun='<circle cx="19" cy="19" r="9" fill="#FFC93C"/>',cl=(x,y,c='#fff')=>`<g fill="${c}"><ellipse cx="${x}" cy="${y}" rx="13" ry="7"/><ellipse cx="${x-6}" cy="${y-4}" rx="7" ry="6"/><ellipse cx="${x+4}" cy="${y-6}" rx="8" ry="7"/></g>`;
+ let b='';
+ if(w==='N')b=sun+`<g stroke="#FFC93C" stroke-width="2" stroke-linecap="round">${[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3-1.2;return`<line x1="${19+12*Math.cos(a)}" y1="${19+12*Math.sin(a)}" x2="${19+16*Math.cos(a)}" y2="${19+16*Math.sin(a)}"/>`}).join('')}</g>`+cl(29,31);
+ if(w==='G')b=sun+`<g stroke="#FFC93C" stroke-width="2" stroke-linecap="round">${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return`<line x1="${19+12*Math.cos(a)}" y1="${19+12*Math.sin(a)}" x2="${19+16*Math.cos(a)}" y2="${19+16*Math.sin(a)}"/>`}).join('')}</g>`+cl(29,28)+'<g stroke="#5AB1F2" stroke-width="2.2" stroke-linecap="round"><line x1="22" y1="37" x2="20" y2="43"/><line x1="29" y1="37" x2="27" y2="43"/><line x1="36" y1="37" x2="34" y2="43"/></g>';
+ if(w==='D')b='<circle cx="24" cy="21" r="12" fill="#FF7A1A"/><g stroke="#FF7A1A" stroke-width="2.4" stroke-linecap="round">'+[...Array(10).keys()].map(i=>{const a=i*Math.PI/5;return`<line x1="${24+15*Math.cos(a)}" y1="${21+15*Math.sin(a)}" x2="${24+20*Math.cos(a)}" y2="${21+20*Math.sin(a)}"/>`}).join('')+'</g><g stroke="#6B4F22" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M4 44l8-4 5 3 8-4 6 3 9-3 4 2"/></g>';
+ if(w==='H')b=cl(24,22,'#3A4554')+`<polygon points="25,24 18,36 24,36 20,46 32,32 26,32 30,24" fill="#FFE066"/>`+'<g fill="#EAF4FB"><circle cx="9" cy="38" r="2.3"/><circle cx="38" cy="40" r="2.3"/><circle cx="12" cy="45" r="2"/><circle cx="41" cy="33" r="2"/></g>';
+ return `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">${b}</svg>`}
+function cropIcon(k,s=40){
+ const a={pszenica:'<g stroke="#8A5A00" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M24 45V16"/><path d="M24 34c-6 0-9-3-10-8M24 34c6 0 9-3 10-8"/></g><g fill="#E0A526" stroke="#B9801A" stroke-width=".8"><ellipse cx="24" cy="9" rx="3.6" ry="7.5"/><ellipse cx="15.5" cy="19" rx="3.2" ry="6.5" transform="rotate(-28 15.5 19)"/><ellipse cx="32.5" cy="19" rx="3.2" ry="6.5" transform="rotate(28 32.5 19)"/><ellipse cx="14" cy="29" rx="2.8" ry="5.5" transform="rotate(-35 14 29)"/><ellipse cx="34" cy="29" rx="2.8" ry="5.5" transform="rotate(35 34 29)"/></g>',
+ rzepak:'<g stroke="#3E8A2E" stroke-width="2" stroke-linecap="round" fill="none"><path d="M24 45V16M24 36c-5-2-8-5-8-9M24 30c5-2 8-5 8-9"/></g><g fill="#3E8A2E"><ellipse cx="14" cy="38" rx="6" ry="2.6" transform="rotate(-25 14 38)"/><ellipse cx="34" cy="40" rx="6" ry="2.6" transform="rotate(25 34 40)"/></g><g fill="#FFD21F">'+[[24,9],[18,13],[30,13],[21,19],[27,19],[15,21],[33,21],[24,25]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.6"/>`).join('')+'</g><g fill="#E8A800">'+[[24,9],[18,13],[30,13],[21,19],[27,19]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="1.1"/>`).join('')+'</g>',
+ ziemniaki:'<g fill="#3E8A2E"><ellipse cx="17" cy="10" rx="8" ry="4" transform="rotate(-30 17 10)"/><ellipse cx="31" cy="9" rx="8" ry="4" transform="rotate(30 31 9)"/><ellipse cx="24" cy="6" rx="4" ry="6"/></g><ellipse cx="18" cy="34" rx="12" ry="9" fill="#A874BB" transform="rotate(-15 18 34)"/><ellipse cx="32" cy="32" rx="10" ry="8" fill="#8E5AA6" transform="rotate(20 32 32)"/><g fill="#5E3A73"><circle cx="14" cy="32" r="1.3"/><circle cx="21" cy="37" r="1.3"/><circle cx="30" cy="29" r="1.2"/><circle cx="35" cy="35" r="1.2"/></g><path d="M24 12v14" stroke="#3E8A2E" stroke-width="2"/>'}[k];
+ return `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">${a}</svg>`}
+function bagIcon(s=28){return `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12h24l3 6v24a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V18z" fill="#C9B07A"/><path d="M12 12h24l3 6H9z" fill="#A8905A"/><rect x="15" y="24" width="18" height="13" rx="2" fill="#2C6A4D"/><text x="24" y="35" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Arial">NPK</text></svg>`}
+function farmerSVG(mood='ok',s=52){
+ const mouth={happy:'<path d="M26 36q6 6 12 0" stroke="#7A3B2B" stroke-width="1.8" fill="none" stroke-linecap="round"/>',ok:'<path d="M27 37h10" stroke="#7A3B2B" stroke-width="1.8" stroke-linecap="round"/>',sad:'<path d="M26 39q6-5 12 0" stroke="#7A3B2B" stroke-width="1.8" fill="none" stroke-linecap="round"/>'}[mood];
+ const brow=mood==='sad'?'<path d="M23 25l7 2M41 25l-7 2" stroke="#5A3A22" stroke-width="1.6" stroke-linecap="round"/>':'';
+ return `<svg width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#CFE3C4"/><path d="M8 64c2-14 12-18 24-18s22 4 24 18z" fill="#3F6FA0"/><path d="M24 46l8 9 8-9-8-3z" fill="#F4EBD8"/><circle cx="32" cy="31" r="13" fill="#F1C9A0"/><ellipse cx="32" cy="22" rx="23" ry="5.2" fill="#E3B95A"/><path d="M19 22c0-13 26-13 26 0z" fill="#EFCB74"/><rect x="19" y="18.5" width="26" height="3.4" fill="#B5453A"/><circle cx="27" cy="31" r="1.7" fill="#2B2A26"/><circle cx="37" cy="31" r="1.7" fill="#2B2A26"/>${brow}${mouth}</svg>`}
+const moodOf=x=>x>20?'happy':x>=-10?'ok':'sad';
+const NI={
+ tractor:'<rect x="8" y="16" width="18" height="12" rx="2" fill="#2C6A4D"/><rect x="22" y="8" width="12" height="14" rx="2" fill="#3C8C66"/><rect x="25" y="11" width="6" height="7" fill="#CFE8F5"/><circle cx="14" cy="31" r="8" fill="#333"/><circle cx="14" cy="31" r="3" fill="#bbb"/><circle cx="33" cy="33" r="5.5" fill="#333"/><circle cx="33" cy="33" r="2" fill="#bbb"/>',
+ gov:'<polygon points="4,16 20,6 36,16" fill="#6B7A99"/><rect x="6" y="17" width="28" height="3" fill="#8794B3"/><g fill="#C9D1E3"><rect x="8" y="21" width="4" height="12"/><rect x="15" y="21" width="4" height="12"/><rect x="22" y="21" width="4" height="12"/><rect x="29" y="21" width="3" height="12"/></g><rect x="4" y="33" width="32" height="4" fill="#6B7A99"/>',
+ ship:'<path d="M4 28h32l-5 8H9z" fill="#2A5E9B"/><rect x="9" y="17" width="8" height="8" fill="#D9822B"/><rect x="18" y="17" width="8" height="8" fill="#3E8A2E"/><rect x="13" y="9" width="8" height="8" fill="#B5453A"/><path d="M2 38q4 -3 8 0t8 0 8 0 8 0" stroke="#5AB1F2" stroke-width="2" fill="none"/>',
+ pump:'<rect x="8" y="8" width="16" height="26" rx="2" fill="#B5453A"/><rect x="11" y="11" width="10" height="7" fill="#EEF4F7"/><path d="M24 14h5l4 5v10a2 2 0 0 0 4 0V18" stroke="#444" stroke-width="2.2" fill="none"/><rect x="5" y="34" width="22" height="3" fill="#555"/>',
+ bag:'<path d="M10 9h20l3 5v21a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V14z" fill="#C9B07A"/><path d="M10 9h20l3 5H7z" fill="#A8905A"/><rect x="12" y="20" width="16" height="11" rx="2" fill="#2C6A4D"/><text x="20" y="29" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="Arial">NPK</text>',
+ house:'<polygon points="4,19 20,6 36,19" fill="#B5453A"/><rect x="8" y="19" width="24" height="16" fill="#E8D9B5"/><rect x="17" y="25" width="7" height="10" fill="#8A5A2B"/><rect x="10" y="22" width="5" height="5" fill="#9CC7E8"/><rect x="26" y="22" width="4" height="5" fill="#9CC7E8"/>',
+ drought:'<circle cx="26" cy="13" r="7" fill="#FF7A1A"/><g stroke="#FF7A1A" stroke-width="2" stroke-linecap="round"><line x1="26" y1="2" x2="26" y2="4"/><line x1="37" y1="13" x2="35" y2="13"/><line x1="34" y1="5" x2="33" y2="6"/></g><rect x="3" y="27" width="34" height="10" fill="#B79A55"/><g stroke="#6B4F22" stroke-width="1.5" fill="none"><path d="M6 29l6 3-3 3 7 2M20 28l-3 4 6 2-2 3M32 29l-3 4 5 2"/></g>',
+ coin:'<circle cx="20" cy="20" r="14" fill="#E3B95A" stroke="#B9801A" stroke-width="2"/><text x="20" y="25" text-anchor="middle" font-size="14" font-weight="800" fill="#7A5410" font-family="Arial">zł</text>',
+ chart:'<rect x="6" y="22" width="6" height="12" fill="#3E8A2E"/><rect x="15" y="14" width="6" height="20" fill="#2A5E9B"/><rect x="24" y="8" width="6" height="26" fill="#D9822B"/><line x1="4" y1="35" x2="36" y2="35" stroke="#555" stroke-width="1.5"/>'};
+const newsIcon=(n,s=40)=>`<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true">${NI[n]||NI.chart}</svg>`;
+const ICO={
+ rot:'<path d="M10 24a14 14 0 0 1 24-8l3-3v9h-9l3-3a9 9 0 0 0-15 5z" fill="#2C6A4D"/><path d="M38 24a14 14 0 0 1-24 8l-3 3v-9h9l-3 3a9 9 0 0 0 15-5z" fill="#8FCB66"/>',
+ shield:'<path d="M24 5l15 5v12c0 10-7 17-15 20C16 39 9 32 9 22V10z" fill="#2A5E9B"/><path d="M17 23l5 5 10-11" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+ coin:'<circle cx="24" cy="24" r="17" fill="#E3B95A" stroke="#B9801A" stroke-width="2"/><text x="24" y="30" text-anchor="middle" font-size="17" font-weight="800" fill="#7A5410" font-family="Arial">zł</text>',
+ news:'<rect x="7" y="9" width="34" height="30" rx="2" fill="#FBF7EC" stroke="#8A8470" stroke-width="2"/><rect x="11" y="13" width="26" height="6" fill="#2B2A26"/><g fill="#8A8470"><rect x="11" y="22" width="11" height="3"/><rect x="11" y="28" width="11" height="3"/><rect x="25" y="22" width="12" height="9"/></g>',
+ gov:'<g transform="translate(4 4) scale(1)">'+NI.gov+'</g>',
+ chart:'<g transform="translate(4 4)">'+NI.chart+'</g>'};
+const icoSVG=(n,s=34)=>`<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">${ICO[n]}</svg>`;
+function sceneSVG(w){
+ const sky={N:['#8DBFE3','#E3EFF6'],G:['#5FB0EE','#FFF0BF'],D:['#E8A24A','#F8DA8E'],H:['#3F4B5C','#8794A6']}[w];
+ const gr={N:['#6C9B4E','#4F7F3A'],G:['#78AA50','#548C3A'],D:['#B79A55','#9B7F43'],H:['#587A4A','#42623A']}[w];
+ let o=`<svg viewBox="0 0 360 150" role="img" aria-label="Pogoda: ${WNAME[w]}"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs><rect width="360" height="150" fill="url(#sk)"/>`;
+ const cloud=(x,y,s,c)=>`<g fill="${c}" transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="26" ry="10"/><ellipse cx="-14" cy="-6" rx="14" ry="10"/><ellipse cx="10" cy="-9" rx="16" ry="12"/></g>`;
+ if(w==='N'){o+=`<circle cx="300" cy="34" r="17" fill="#FFF6D0" opacity=".9"/>`+cloud(110,34,1.2,'#fff')+cloud(240,52,1,'#F2F6F9')}
+ if(w==='G'){o+=`<g stroke="#FFD25A" stroke-width="3" stroke-linecap="round">${[...Array(12).keys()].map(i=>{const a=i*Math.PI/6;return`<line x1="${300+26*Math.cos(a)}" y1="${38+26*Math.sin(a)}" x2="${300+36*Math.cos(a)}" y2="${38+36*Math.sin(a)}"/>`}).join('')}</g><circle cx="300" cy="38" r="20" fill="#FFD25A"/>`+cloud(120,46,.9,'#fff')}
+ if(w==='D'){o+=`<circle cx="285" cy="70" r="36" fill="#E9531F" opacity=".92"/><circle cx="285" cy="70" r="50" fill="#F28C28" opacity=".25"/>`}
+ if(w==='H'){o+=cloud(80,34,1.5,'#2B3440')+cloud(200,28,1.7,'#3A4554')+cloud(310,44,1.4,'#2B3440')+`<polygon points="215,50 201,84 213,84 205,112 229,74 217,74 225,50" fill="#FFE066"/>`+[...Array(14).keys()].map(i=>`<circle cx="${30+i*24}" cy="${96+(i*37)%30}" r="2.2" fill="#E8F2FA"/>`).join('')}
+ o+=`<path d="M0 100 Q70 82 140 96 T280 92 T360 98 V150 H0Z" fill="${gr[0]}"/>`;
+ // stodoła, silos, płot, ciągnik
+ o+=`<g transform="translate(18 70)"><rect x="0" y="12" width="38" height="26" fill="#B5453A"/><polygon points="-3,13 19,-2 41,13" fill="#7C2B22"/><rect x="12" y="20" width="14" height="18" fill="#8E3328"/><path d="M12 20l14 18M26 20L12 38" stroke="#F4EBD8" stroke-width="1.6"/><rect x="44" y="6" width="12" height="32" fill="#C9CFD6"/><path d="M44 6a6 6 0 0 1 12 0z" fill="#9AA3AE"/></g>`;
+ o+=`<path d="M0 124 Q90 108 180 120 T360 116 V150 H0Z" fill="${gr[1]}"/>`;
+ o+=`<g stroke="#8A6A3B" stroke-width="2" fill="none"><path d="M70 118h70M70 125h70"/>${[72,90,108,126,140].map(x=>`<path d="M${x} 114v16"/>`).join('')}</g>`;
+ o+=`<g transform="translate(255 108)"><rect x="0" y="8" width="26" height="12" rx="2" fill="#2C6A4D"/><rect x="14" y="0" width="12" height="12" rx="2" fill="#3C8C66"/><rect x="17" y="3" width="6" height="6" fill="#CFE8F5"/><circle cx="6" cy="23" r="8" fill="#333"/><circle cx="6" cy="23" r="3" fill="#aaa"/><circle cx="26" cy="25" r="5.5" fill="#333"/><circle cx="26" cy="25" r="2" fill="#aaa"/></g>`;
+ if(w==='D')o+=`<g stroke="#6B4F22" stroke-width="1.4" fill="none" opacity=".7"><path d="M150 140l10 -6 l6 4 l9 -5"/><path d="M190 142l8 -5 l9 3"/><path d="M310 143l9 -4 l8 3"/></g>`;
+ return o+'</svg>'}
+function spark(vals,col,w=96,h=30){const mn=Math.min(...vals),mx=Math.max(...vals),r=(mx-mn)||1;
+ const pts=vals.map((v,i)=>[2+i*(w-4)/Math.max(1,vals.length-1),h-3-(v-mn)/r*(h-8)]);
+ return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${col}"/></svg>`}
+
+const SYM={pszenica:'●',rzepak:'■',ziemniaki:'▲'};
+const COL={pszenica:'var(--c-psz)',rzepak:'var(--c-rze)',ziemniaki:'var(--c-zie)'};
+const WNAME={N:'normalna',G:'sprzyjająca',D:'susza',H:'grad i burze'};
+const WDESC={N:'Typowe opady i temperatury.',G:'Ciepło i deszcze: plony wyższe, zwłaszcza ziemniaków.',D:'Upał i brak deszczu: najbardziej cierpią ziemniaki.',H:'Burze i grad: najbardziej cierpi rzepak.'};
+const WMETA={N:'18°C · opady 55 mm',G:'22°C · opady 85 mm',D:'31°C · opady 8 mm',H:'20°C · burze i grad'};
+const WBG={N:'linear-gradient(135deg,#4E8FC9,#9CC7E8)',G:'linear-gradient(135deg,#2F8FE5,#E9C45A)',D:'linear-gradient(135deg,#C9731F,#EDB75A)',H:'linear-gradient(135deg,#2F3844,#6B7788)'};
+const $=s=>document.querySelector(s),app=$('#app');
+const f1=x=>(+x||0).toFixed(1).replace('.',','),f0=x=>Math.round(+x||0).toString();
+const sgn=x=>((+x||0)>=0?'+':'−')+f1(Math.abs(x));
+const cname=k=>`<span style="color:${COL[k]};font-weight:600">${SYM[k]} ${NAME[k]}</span>`;
+const KEY='gospodarstwo_mp';
+let P={room:'',code:'',cfg:null,st:null,plan:{pszenica:0,rzepak:0,ziemniaki:0},sentRound:0,editing:false,restored:0,res:{},own:{},view:'',err:0};
+const saveP=()=>{try{localStorage.setItem(KEY,JSON.stringify({room:P.room,code:P.code}))}catch(e){}};
+const loadP=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+const LAT={'А':'A','В':'B','С':'C','Е':'E','Н':'H','І':'I','К':'K','М':'M','О':'O','Р':'P','Т':'T','Х':'X'};
+const norm=s=>String(s||'').toUpperCase().replace(/[А-ЯІ]/g,c=>LAT[c]||c).replace(/[^A-Z0-9]/g,'');
+function join(){const sv=loadP()||{};app.innerHTML=`
+ <div class="scene hero">${sceneSVG('G')}<div class="av">${farmerSVG('happy',58)}</div><div class="cap"><div><div class="label" style="color:#fff;opacity:.9">Gra rynkowa · ok. 45 minut</div><b>Gospodarstwo</b></div></div></div>
+ <div class="panel">
+  <p>Prowadzisz gospodarstwo <b>${LAND} ha</b>. W każdej rundzie decydujesz, ile hektarów zasiać pszenicą, rzepakiem i ziemniakami. Ceny zależą od tego, ile <b>wszyscy gracze razem</b> zasieją. Wygrywa najwyższy łączny zysk po rundach punktowanych.</p>
+  <p class="muted small">Najpierw ${PRACTICE} rundy próbne (nie liczą się). Gracie jednocześnie, bez rozmów. Dane są anonimowe i posłużą do pracy licencjackiej. Możesz przerwać w dowolnej chwili.</p>
+  <label class="label" for="room">Kod sali (poda prowadzący)</label><input type="text" id="room" value="${sv.room||''}" autocomplete="off" placeholder="np. SALA1">
+  <label class="label" for="code">Twój kod uczestnika (z karteczki)</label><input type="text" id="code" value="${sv.code||''}" autocomplete="off" placeholder="np. A07">
+  <label class="opt"><input type="checkbox" id="consent"><span>Wyrażam dobrowolną zgodę na udział w badaniu.</span></label>
+  <div id="msg" class="small bad"></div><div><button id="go" disabled>Dołącz</button></div></div>`;
+ const chk=()=>$('#go').disabled=!($('#consent').checked&&$('#room').value.trim()&&$('#code').value.trim());
+ $('#consent').onchange=chk;$('#room').oninput=chk;$('#code').oninput=chk;chk();
+ $('#go').onclick=async()=>{const room=norm($('#room').value),code=norm($('#code').value);$('#go').disabled=true;$('#msg').textContent='';
+  try{const cfg=await API.get(`rooms/${room}/cfg`);if(!cfg){$('#msg').textContent='Nie ma takiej sali. Sprawdź kod.';return chk()}
+   const st=await API.get(`rooms/${room}/state`);
+   const known=await API.get(`rooms/${room}/players/${code}`);
+   if(st&&st.phase!=='lobby'&&!known){$('#msg').textContent='Gra już się rozpoczęła. Zgłoś się do prowadzącego.';return chk()}
+   P.room=room;P.code=code;saveP();await API.sync(`rooms/${room}/players/${code}/t`);
+   await API.patch(`rooms/${room}/players/${code}`,{joined:true,ua:navigator.userAgent.slice(0,60)});
+   P.cfg=cfg;start()}catch(e){$('#msg').textContent='Brak połączenia z serwerem. Spróbuj ponownie.';chk()}}}
+function start(){poll();setInterval(tickTimer,250)}
+async function poll(){
+ while(true){try{
+   const st=await API.get(`rooms/${P.room}/state`);P.err=0;
+   if(st){
+     const needRes=st.phase==='closed'||st.phase==='end'||(st.phase==='open'&&st.round>1&&!P.res[st.round-1]);
+     if(needRes){const r=await API.get(`rooms/${P.room}/res`);if(r)Object.keys(r).forEach(k=>P.res[k]=r[k]);
+       const o=await API.get(`rooms/${P.room}/own`);if(o)Object.keys(o).forEach(k=>{if(o[k]&&o[k][P.code])P.own[k]=o[k][P.code]})}
+     if(st.phase==='open'&&P.sentRound!==st.round&&P.restored!==st.round){P.restored=st.round;const m=await API.get(`rooms/${P.room}/plans/${st.round}/${P.code}`);
+       if(m){P.plan={pszenica:m.p||0,rzepak:m.r||0,ziemniaki:m.z||0};P.sentRound=st.round;P.editing=false}}
+     P.st=st;route()}
+   else{P.st=null;route()}
+ }catch(e){P.err++;if(P.err>3)banner('Brak połączenia. Próbuję ponownie…')}
+ await sleep(1300+Math.random()*500)}}
+function banner(t){const b=$('#bn');if(b)b.textContent=t}
+function route(){const st=P.st;let v;
+ if(!st||st.phase==='lobby')v='wait';else if(st.phase==='open')v=(P.sentRound===st.round&&!P.editing)?'sent:'+st.round:'sow:'+st.round;
+ else if(st.phase==='closed')v='res:'+st.round;else v='end';
+ if(v===P.view)return;P.view=v;
+ if(v==='wait')viewWait();else if(v.startsWith('sow:'))viewSow();else if(v.startsWith('sent:'))viewSent();else if(v.startsWith('res:'))viewRes();else viewEnd()}
+const rnd=()=>P.st?P.st.round:0, isPr=r=>r<=PRACTICE, label=r=>isPr(r)?`Runda próbna ${r}/${PRACTICE}`:`Runda ${r-PRACTICE}/${ROUNDS}`;
+function myCum(){let c=0;Object.keys(P.res).forEach(k=>{if(+k>PRACTICE&&P.res[k].profit&&P.res[k].profit[P.code]!=null)c+=P.res[k].profit[P.code]});return c}
+function rankOf(r){const x=P.res[r];if(!x||!x.cum)return null;const mine=x.cum[P.code]||0;let n=0,t=0;Object.values(x.cum).forEach(v=>{t++;if(v>mine+1e-9)n++});return{rank:n+1,of:t}}
+const hud=()=>{const r=rnd(),c=myCum(),rk=P.res[r-1]?rankOf(r-1):null;return `<div class="hud"><div class="av">${farmerSVG(c>=0?'ok':'sad',52)}</div><div class="stats">
+ <div><span class="label">${isPr(r)?'Próbna':'Runda'}</span><b>${isPr(r)?r+'/'+PRACTICE:(r-PRACTICE)+'/'+ROUNDS}</b></div>
+ <div><span class="label">Zysk łącznie</span><b>${sgn(c)}</b></div>
+ <div><span class="label">Miejsce</span><b>${rk&&!isPr(r-1)?rk.rank+'/'+rk.of:'–'}</b></div></div></div><div id="bn" class="small muted"></div>`};
+function viewWait(){app.innerHTML=`<div class="panel" style="align-items:center;text-align:center;padding:36px 16px"><div class="av" style="width:90px;height:90px">${farmerSVG('ok',90)}</div><h2>Dołączono jako ${P.code}</h2><p class="muted">Poczekaj na start. Gra zacznie się, gdy prowadzący rozpocznie rundę 1.</p></div><div id="bn" class="small muted"></div>`}
+function viewSow(){const st=P.st,r=st.round;
+ const hist=Object.keys(P.res).map(Number).sort((a,b)=>a-b).filter(k=>k<r);
+ const last=P.res[r-1];
+ const nz=CROPS.map(k=>`<div class="tile" style="--c:${COL[k]}"><div class="top">${cropIcon(k,36)}<h3 style="color:${COL[k]}">${NAME[k]}</h3></div>
+  <div class="kv"><span>Koszt</span><span>${K[k]} tys. zł/ha</span></div>
+  <div class="kv"><span>Typowy plon</span><span>${Y[k]} t/ha</span></div>
+  ${last?`<div class="pr" style="color:${last.profHa[k]>=0?'var(--good)':'var(--bad)'}">${sgn(last.profHa[k])}</div><div class="kv"><span>zysk z ha w rundzie ${r-1}</span>${hist.length>1?spark(hist.map(h=>P.res[h].profHa[k]),COL[k],70,24):''}</div><div class="kv"><span>cena</span><span>${f1(last.ptonne[k])} tys. zł/t</span></div>`:`<div class="muted small">Brak danych. To pierwsza runda: rynek jest dla Ciebie nieznany.</div>`}</div>`).join('');
+ const fc=st.forecast,wx=fc?`<div class="wx" style="background:${WBG[fc]}"><div class="wx-top"><div class="ic">${wIcon(fc,56)}</div><div><div class="label" style="color:#fff;opacity:.9">Prognoza na ten sezon</div><div class="wx-name">${WNAME[fc]}</div><div class="wx-meta">${WMETA[fc]}</div></div></div>
+  <div class="wx-crops">${CROPS.map(k=>{const m=(P.cfg.W&&P.cfg.W[fc]?P.cfg.W[fc][k]:1);return `<div class="chipw">${cropIcon(k,26)}<b>${m>=1?'+':'−'}${Math.abs(Math.round((m-1)*100))}%</b><span>plon</span></div>`}).join('')}</div>
+  <div class="small" style="opacity:.95">${WDESC[fc]} Prognozy sprawdzają się w ok. ${Math.round((P.cfg.acc||0.7)*100)}% przypadków. Pogoda jest taka sama dla wszystkich i zmienia tylko plony.</div></div>`:'';
+ const news=(st.news||[]);const paper=news.length?`<div class="paper"><div class="mast"><div class="big">Gazeta Rolnicza</div><div class="sub"><span>${label(r)}</span><span>Wrocław</span></div></div>
+  ${news.map((n,i)=>`<div class="lead"><div class="pic">${newsIcon(n.ic,52)}</div><div><span class="tag ${n.tag}">${n.tag==='rynek'?'Rynek':n.tag==='pol'?'Polityka':'Gospodarstwo'}</span><b>${n.h}</b><div class="t">${n.t}</div></div></div>`).join('')}</div>`:'';
+ app.innerHTML=`${hud()}
+ <div class="panel" style="flex-direction:row;justify-content:space-between;align-items:center"><div>${isPr(r)?'<span class="badge">próbna</span> ':''}<b>${label(r)}</b><div class="small muted">Zasiej, ile chcesz (max ${LAND} ha). Reszta leży odłogiem i nic nie kosztuje.</div></div><div class="timer" id="tm">–:––</div></div>
+ ${wx}${paper}<div class="tiles">${nz}</div>
+ <div class="panel"><h3>Twój plan</h3>${CROPS.map(k=>`<div class="crop" style="--c:${COL[k]}"><div class="row" style="justify-content:space-between">${cropIcon(k,34)}<h3 style="flex:1">${NAME[k]}</h3><div class="num small" id="c_${k}"></div></div>
+  <div class="stepper"><button class="ghost" data-k="${k}" data-d="-1" aria-label="mniej">−</button><b id="v_${k}">0</b><button class="ghost" data-k="${k}" data-d="1" aria-label="więcej">+</button></div>
+  <input type="range" min="0" max="${LAND}" step="1" id="r_${k}" data-k="${k}" aria-label="${NAME[k]} ha"></div>`).join('')}
+ <div class="kv"><span>Odłogiem</span><span id="fallow"></span></div></div>
+ <div class="dock"><div><div class="info"><span class="label">Koszt planu</span><b id="cost">0 tys. zł</b></div><div class="btnrow"><button id="send">Wyślij plan</button></div></div></div>`;
+ CROPS.forEach(k=>{$('#r_'+k).oninput=e=>setHa(k,+e.target.value)});
+ document.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>setHa(b.dataset.k,P.plan[b.dataset.k]+ +b.dataset.d));
+ $('#send').onclick=sendPlan;setHa();tickTimer()}
+function setHa(k,v){if(k){const others=CROPS.reduce((s,c)=>c===k?s:s+P.plan[c],0);P.plan[k]=Math.max(0,Math.min(LAND-others,Math.round(v)))}
+ const tot=CROPS.reduce((s,c)=>s+P.plan[c],0);
+ CROPS.forEach(c=>{const a=$('#v_'+c);if(!a)return;a.textContent=P.plan[c];$('#r_'+c).value=P.plan[c];$('#c_'+c).textContent=f0(P.plan[c]*K[c])+' tys. zł'});
+ const fa=$('#fallow');if(fa)fa.textContent=(LAND-tot)+' ha';const co=$('#cost');if(co)co.textContent=f0(CROPS.reduce((s,c)=>s+P.plan[c]*K[c],0))+' tys. zł';
+ const sb=$('#send');if(sb&&P.sentRound===rnd()){sb.textContent='Zaktualizuj plan'}}
+async function sendPlan(){const r=rnd(),sb=$('#send');sb.disabled=true;
+ try{await API.put(`rooms/${P.room}/plans/${r}/${P.code}`,{p:P.plan.pszenica,r:P.plan.rzepak,z:P.plan.ziemniaki,t:{'.sv':'timestamp'}});P.sentRound=r;P.editing=false;P.view='sent:'+r;viewSent()}
+ catch(e){banner('Nie udało się wysłać. Spróbuj jeszcze raz.');sb.disabled=false}}
+function viewSent(){const r=rnd();app.innerHTML=`${hud()}<div class="panel" style="align-items:center;text-align:center;padding:30px 16px"><div class="av" style="width:80px;height:80px">${farmerSVG('happy',80)}</div><h2>Plan wysłany</h2>
+ <p>${CROPS.map(k=>`${cname(k)}: <b>${P.plan[k]} ha</b>`).join('<br>')}<br>Odłogiem: <b>${LAND-CROPS.reduce((s,c)=>s+P.plan[c],0)} ha</b></p>
+ <p class="muted small">Czekamy na pozostałych graczy. Do końca czasu możesz zmienić plan.</p><div class="timer" id="tm">–:––</div><button class="ghost" id="chg">Zmień plan</button></div>`;
+ $('#chg').onclick=()=>{P.editing=true;P.view='sow:'+r;viewSow()};tickTimer()}
+function tickTimer(){const el=$('#tm');if(!el||!P.st||P.st.phase!=='open')return;const ms=Math.max(0,P.st.deadline-API.now()),s=Math.ceil(ms/1000);
+ el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;el.classList.toggle('low',s<=30)}
+function viewRes(){const r=P.st.round,x=P.res[r];if(!x){app.innerHTML=`<div class="panel"><p>Liczymy wyniki…</p></div>`;P.view='';return}
+ const my=x.profit[P.code]||0,pl=P.own[r]||{pszenica:0,rzepak:0,ziemniaki:0},rk=rankOf(r);
+ const w=x.w&&P.cfg.weather?`<div class="wx" style="background:${WBG[x.w]}"><div class="wx-top"><div class="ic">${wIcon(x.w,48)}</div><div><div class="label" style="color:#fff;opacity:.9">Pogoda w tym sezonie</div><div class="wx-name">${WNAME[x.w]}</div></div></div></div>`:'';
+ const rows=CROPS.map(k=>{const prof=pl[k]*x.profHa[k];return `<div class="rc" style="--c:${COL[k]}"><div class="hd">${cropIcon(k,32)}<b>${NAME[k]}</b><span class="pill ${pl[k]===0?'z':prof>=0?'p':'n'}">${pl[k]===0?'nie siałeś':sgn(prof)+' tys. zł'}</span></div>
+  <div class="chips"><span class="chip2">${pl[k]} ha</span><span class="chip2">cena <b>${f1(x.ptonne[k])}</b> tys. zł/t</span><span class="chip2">zysk z ha <b>${sgn(x.profHa[k])}</b></span></div></div>`}).join('');
+ app.innerHTML=`${hud()}<div class="panel"><div class="label">${label(r)}${isPr(r)?' · nie liczy się do rankingu':''}</div><h2 class="${my>=0?'pos':'neg'}">${sgn(my)} tys. zł</h2>${x.missing&&x.missing[P.code]?'<p class="small bad">Nie wysłałeś planu na czas, użyto poprzedniego.</p>':''}${rk&&!isPr(r)?`<p>Miejsce po tej rundzie: <b>${rk.rank} z ${rk.of}</b></p>`:''}</div>
+ ${w}${rows}<div class="panel muted small">Zysk z hektara to przychód minus koszt. Na następną rundę możesz zmienić plan. Poczekaj, aż prowadzący ją rozpocznie.</div>`}
+function viewEnd(){const r=P.st.round,rk=rankOf(r)||rankOf(r-1),c=myCum();
+ const ser=Object.keys(P.res).map(Number).filter(k=>k>PRACTICE).sort((a,b)=>a-b).map(k=>P.res[k].cum[P.code]||0);
+ app.innerHTML=`<div class="scene hero">${sceneSVG('G')}<div class="cap"><div><div class="label" style="color:#fff;opacity:.9">Koniec gry</div><b>${rk?'Miejsce '+rk.rank+' z '+rk.of:'Dziękujemy!'}</b></div></div></div>
+ <div class="panel"><h2>Łączny zysk: ${sgn(c)} tys. zł</h2><div>${ser.length>1?spark(ser,'var(--accent)',300,60):''}</div><p>Dziękujemy za udział. Prosimy nie omawiać przebiegu gry z osobami, które jeszcze nie grały.</p></div>`}
+join();
+</script></body></html>

@@ -1,0 +1,273 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gospodarstwo – panel prowadzącego</title>
+<style>
+[hidden]{display:none!important}
+/* Układ: jedna kolumna dla telefonu i laptopa. Scena pogody u góry, gazeta, rynek, mapa pola, uprawy, dolny pasek z kosztem i przyciskiem. */
+:root{
+  --bg:#ECEFEA; --surface:#F8F9F6; --ink:#1B241F; --muted:#5B685F; --line:#CBD3CA;
+  --accent:#2C6A4D; --accent-ink:#FFFFFF; --warn:#A8461F; --good:#2C6A4D; --bad:#A8461F;
+  --c-psz:#B87A0A; --c-rze:#3E8A2E; --c-zie:#8A4FA3; --soft:#E1E7DF; --soil:#9C8A70; --paper:#FBF7EC; --paper-ink:#2B2A26; --paper-line:#D8CFB8;
+  --f-display:"Archivo","Arial Narrow",Arial,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141B17; --surface:#1C2620; --ink:#E7EEE8; --muted:#9AA99F; --line:#33423A;
+  --accent:#6FC49A; --accent-ink:#0F1A14; --warn:#E58A5E; --good:#6FC49A; --bad:#E58A5E;
+  --c-psz:#E8B64A; --c-rze:#8FCB66; --c-zie:#CB9DE0; --soft:#243029; --soil:#6B5D4A; --paper:#26261F; --paper-ink:#ECE8DA; --paper-line:#46443A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141B17; --surface:#1C2620; --ink:#E7EEE8; --muted:#9AA99F; --line:#33423A;
+  --accent:#6FC49A; --accent-ink:#0F1A14; --warn:#E58A5E; --good:#6FC49A; --bad:#E58A5E;
+  --c-psz:#E8B64A; --c-rze:#8FCB66; --c-zie:#CB9DE0; --soft:#243029; --soil:#6B5D4A; --paper:#26261F; --paper-ink:#ECE8DA; --paper-line:#46443A; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);padding-block:12px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3{font-family:var(--f-display);font-stretch:85%;margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:32px;font-weight:800;letter-spacing:-.01em} h2{font-size:22px;font-weight:700} h3{font-size:17px;font-weight:700}
+p{margin:0} .muted{color:var(--muted)} .small{font-size:13px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.label{font:600 11px/1.2 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+button{font:600 15px var(--f-body);border-radius:6px;padding:12px 18px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;min-height:44px}
+button.ghost{background:transparent;color:var(--accent)} button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],select{font:inherit;padding:11px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center} .row>*{min-width:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px} @media(max-width:700px){.grid3{grid-template-columns:1fr}}
+.status{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.status div{background:var(--surface);padding:9px 12px;display:flex;flex-direction:column;gap:3px}
+.status b{font:500 19px var(--f-mono)}
+.dots{display:flex;gap:5px}.dots i{flex:1;height:5px;border-radius:3px;background:var(--line)}.dots i.on{background:var(--accent)}.dots i.cur{background:var(--c-psz)}
+.scene{position:relative;border-radius:8px;overflow:hidden;line-height:0}.scene svg{width:100%;height:auto;display:block}
+.scene .cap{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;line-height:1.3;color:#fff;background:linear-gradient(transparent,rgba(10,20,15,.72));display:flex;justify-content:space-between;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.scene .cap b{font:700 20px var(--f-display);font-stretch:85%}
+.paper{background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.paper .mast{font:800 13px var(--f-display);font-stretch:75%;letter-spacing:.18em;text-transform:uppercase;border-bottom:2px solid var(--paper-ink);padding-bottom:6px;display:flex;justify-content:space-between}
+.item{display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--paper-line);padding-bottom:8px}.item:last-child{border:0;padding:0}
+.tag{font:600 10.5px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--warn)}
+.tag.pol{color:#2A5E9B}.tag.rynek{color:var(--c-zie)}.tag.gosp{color:var(--c-rze)}
+:root[data-theme="dark"] .tag.pol,:root:not([data-theme="light"]) .tag.pol{filter:brightness(1.5)}
+.item b{font:700 16px var(--f-display);font-stretch:90%}
+.crop{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:8px;padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:9px}
+.crop h3{color:var(--c)} .kv{display:flex;justify-content:space-between;gap:8px;font-size:13px} .kv span:last-child{font-family:var(--f-mono);text-align:right}
+input[type=range]{width:100%;accent-color:var(--c,var(--accent));height:28px}
+.stepper{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}.stepper button{padding:0;font-size:20px}
+.stepper b{text-align:center;font:500 22px var(--f-mono)}
+.ticks{display:flex;justify-content:space-between;font:11px var(--f-mono);color:var(--muted);padding:0 4px;margin-top:-6px}.ticks .rec{color:var(--ink);font-weight:700;text-decoration:underline}
+.out4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:11px}.out4 div{background:var(--soft);border-radius:8px;padding:5px 2px;display:flex;flex-direction:column;gap:1px;align-items:center}.out4 b{font:500 13px var(--f-mono)}
+table{border-collapse:collapse;width:100%;font-size:13.5px} th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right} th:first-child,td:first-child{text-align:left}
+th{font:600 11px var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.scroll{overflow-x:auto} .pos{color:var(--good)} .neg{color:var(--bad)}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.opt input{margin-top:4px;accent-color:var(--accent);width:18px;height:18px} .opt:has(input:checked){border-color:var(--accent);background:var(--soft)}
+.ok{color:var(--good);font-weight:600} .bad{color:var(--bad);font-weight:600}
+textarea{width:100%;min-height:110px;font:12px var(--f-mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);z-index:5;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.dock>div{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.dock .info{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}.dock .info b{font:500 17px var(--f-mono)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px}.legend span{display:flex;gap:6px;align-items:center}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+svg.field text{font:600 10px var(--f-body)}
+
+/* ===== v3.1: warstwa wizualna ===== */
+.hud{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.hud .stats{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hud .stats div{display:flex;flex-direction:column;gap:1px}.hud b{font:500 18px var(--f-mono)}
+.av{width:52px;height:52px;flex:none;border-radius:50%;overflow:hidden;line-height:0}
+.wx{border-radius:14px;color:#fff;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.wx-top{display:flex;gap:12px;align-items:center}.wx-top .ic{flex:none;line-height:0}
+.wx-name{font:800 28px var(--f-display);font-stretch:80%;line-height:1}.wx-meta{font-size:13px;opacity:.92;margin-top:3px}
+.wx .gauge{margin-left:auto;text-align:center;font-size:10.5px;line-height:1.1;opacity:.95;flex:none}
+.wx-crops{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chipw{background:rgba(255,255,255,.18);border-radius:10px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
+.chipw b{font:600 17px var(--f-mono)}
+.chipw span{opacity:.95}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:700px){.tiles{grid-template-columns:1fr}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;border-top:5px solid var(--c)}
+.tile .top{display:flex;align-items:center;gap:8px}.tile .top svg{flex:none}
+.tile .pr{font:600 24px var(--f-mono);line-height:1}.tile .dl{font:600 12px var(--f-mono)}
+.rep{display:grid;grid-template-columns:28px 1fr 46px;gap:8px;align-items:center}
+.rep svg.bar{width:100%;height:24px}
+.feat{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(max-width:560px){.feat{grid-template-columns:1fr}}
+.feat>div{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:10px;padding:10px}
+.feat svg{flex:none}.feat b{font:700 14px var(--f-display);font-stretch:90%;display:block}.feat span{font-size:12.5px;color:var(--muted);line-height:1.35}
+/* gazeta */
+.paper{padding:0;gap:0;overflow:hidden}
+.paper .mast{display:block;border:0;padding:12px 14px 6px;text-align:center}
+.paper .mast .big{font:900 30px/1 'Playfair Display',Georgia,serif;letter-spacing:.02em;text-transform:none}
+.paper .mast .sub{display:flex;justify-content:space-between;font:600 10.5px var(--f-body);letter-spacing:.12em;text-transform:uppercase;border-top:3px double var(--paper-ink);border-bottom:1px solid var(--paper-ink);margin-top:8px;padding:4px 0}
+.lead{display:flex;gap:12px;padding:12px 14px;border-bottom:1px solid var(--paper-line);align-items:flex-start}
+.lead .pic{flex:none;width:76px;height:76px;border-radius:6px;background:rgba(0,0,0,.05);display:flex;align-items:center;justify-content:center}
+.lead b,.nws b{font:700 19px/1.15 'Playfair Display',Georgia,serif;display:block;margin:2px 0 4px}
+.lead .t,.nws .t{font-size:13.5px;line-height:1.4}
+.nws-wrap{display:grid;grid-template-columns:1fr 1fr}@media(max-width:560px){.nws-wrap{grid-template-columns:1fr}}
+.nws{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--paper-line);align-items:flex-start}
+.nws:nth-child(odd){border-right:1px solid var(--paper-line)}@media(max-width:560px){.nws:nth-child(odd){border-right:0}}
+.nws b{font-size:15.5px}.nws svg{flex:none}
+/* wyniki */
+.hero{position:relative}.hero .av{position:absolute;left:12px;top:12px;border:3px solid rgba(255,255,255,.9);width:58px;height:58px}
+.rc{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:9px}
+.rc .hd{display:flex;align-items:center;gap:10px}.rc .hd b{font:700 17px var(--f-display);font-stretch:90%}
+.pill{margin-left:auto;font:700 13px var(--f-mono);padding:5px 10px;border-radius:99px;white-space:nowrap}
+.pill.p{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}.pill.n{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}.pill.z{background:var(--soft);color:var(--muted)}
+.bars{display:grid;grid-template-columns:78px 1fr 48px;gap:4px 8px;align-items:center;font-size:12px}
+.bars .tr{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}.bars .tr i{display:block;height:100%;border-radius:6px;background:var(--c)}
+.bars .tr i.exp{background:repeating-linear-gradient(135deg,var(--c) 0 5px,transparent 5px 9px);opacity:.55}
+.bars .v{font:500 12.5px var(--f-mono);text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip2{display:flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;border-radius:99px;background:var(--soft);font:600 12px var(--f-body)}
+.chip2 svg{flex:none}.chip2 b{font-family:var(--f-mono);font-weight:600}
+.flow{display:grid;grid-template-columns:120px 1fr 56px;gap:6px 8px;align-items:center;font-size:13px}
+.flow .tr{height:16px;position:relative}.flow .tr i{position:absolute;top:0;height:100%;border-radius:4px}
+.flow .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--muted);opacity:.6}
+.flow .v{font:500 13px var(--f-mono);text-align:right}
+.adv{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:10px 12px}.adv .av{width:46px;height:46px}.adv p{font-size:13.5px;line-height:1.4}
+.pending{display:flex;gap:10px;align-items:center;border:1.5px dashed var(--c-rze);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--c-rze) 8%,transparent)}
+.pending p{font-size:13.5px;line-height:1.4}.pending svg{flex:none}
+.meter{display:flex;gap:3px;align-items:flex-end;height:22px}.meter i{flex:1;border-radius:2px;background:var(--line);height:40%}.meter i.on{background:var(--c);height:100%}.meter i.rec{outline:2px solid var(--ink);outline-offset:1px}
+.out4 svg{display:block;margin:0 auto}
+@media (prefers-reduced-motion:no-preference){main>*{animation:in .3s ease-out}@keyframes in{from{opacity:0;transform:translateY(5px)}}}
+
+body{padding-bottom:30px} main{max-width:1000px} .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.big{font:700 44px var(--f-mono)} .tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{padding:3px 8px;border-radius:99px;background:var(--soft);font:500 12px var(--f-mono)}.tags span.ok{background:color-mix(in srgb,var(--good) 25%,transparent)}
+</style></head><body><main id="app"></main>
+<script>
+// ---- API: Firebase Realtime Database przez REST (lub lokalny mock o tym samym interfejsie) ----
+const DEFAULT_DB="https://gospodarstwo-gra-default-rtdb.europe-west1.firebasedatabase.app"; // wstawiane przy budowaniu
+const API={base:(new URLSearchParams(location.search).get('db')||DEFAULT_DB).replace(/\/+$/,''),
+ async req(m,p,v){const r=await fetch(`${API.base}/${p}.json`,{method:m,cache:'no-store',headers:v===undefined?{}:{'Content-Type':'application/json'},body:v===undefined?undefined:JSON.stringify(v)});if(!r.ok)throw new Error(r.status);return r.json()},
+ get:p=>API.req('GET',p),put:(p,v)=>API.req('PUT',p,v),patch:(p,v)=>API.req('PATCH',p,v),del:p=>API.req('DELETE',p),
+ offset:0, // różnica: czas serwera - czas lokalny
+ async sync(path){const t0=Date.now();await API.put(path,{'.sv':'timestamp'});const v=await API.get(path);const t1=Date.now();API.offset=v-(t0+t1)/2;return API.offset},
+ now:()=>Date.now()+API.offset};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+// MODEL4-START  (wspólny model gry wieloosobowej; liczy go panel prowadzącego, klient tylko pokazuje)
+const M4={};
+(function(M){
+M.CROPS=['pszenica','rzepak','ziemniaki'];
+M.NAME={pszenica:'Pszenica',rzepak:'Rzepak',ziemniaki:'Ziemniaki'};
+M.LAND=20;                 // ha na gracza
+M.PRACTICE=2;              // rundy próbne (nie liczą się do rankingu)
+M.ROUNDS=10;               // rundy punktowane
+M.K={pszenica:6,rzepak:9,ziemniaki:12};            // koszt zmienny / ha (tys. zł)
+M.Y={pszenica:6,rzepak:3.5,ziemniaki:26};          // t/ha (do wyświetlania ceny za tonę)
+M.Z=15;                    // docelowy zysk z ha w równowadze (tys. zł)
+M.E=0.5;                   // elastyczność popytu: p=A*(Q+1)^-E
+M.SHARE={pszenica:0.40,rzepak:0.30,ziemniaki:0.30}; // proporcje równowagowe (ukryte)
+M.W={N:{pszenica:1,rzepak:1,ziemniaki:1},G:{pszenica:1.08,rzepak:1.12,ziemniaki:1.15},
+     D:{pszenica:0.80,rzepak:0.75,ziemniaki:0.55},H:{pszenica:0.90,rzepak:0.60,ziemniaki:0.80}};
+// pogoda w rundach 1..12 (2 próbne + 10 punktowanych); używana tylko w sali z pogodą
+M.WEATHER=['N','N','N','G','N','D','N','N','N','H','N','N'];
+M.FORECAST_ACC=0.7;
+// szok popytu: od rundy punktowanej 6 popyt na rzepak +35% (komunikat w gazecie przed siewem)
+M.SHOCK={round:6,crop:'rzepak',mult:1.35};
+M.shockOn=(r)=>r>=M.PRACTICE+M.SHOCK.round;     // r = numer rundy 1..12 (wszystkie)
+M.A=(N,r)=>{const o={};M.CROPS.forEach(k=>{const u=M.SHARE[k]*N*M.LAND;let a=Math.pow(u+1,M.E)*(M.Z+M.K[k]);
+  if(M.shockOn(r)&&k===M.SHOCK.crop)a*=M.SHOCK.mult;o[k]=a});return o};
+M.price=(N,r,Q)=>{const A=M.A(N,r),o={};M.CROPS.forEach(k=>o[k]=A[k]*Math.pow(Q[k]+1,-M.E));return o}; // przychód z "normalnego" ha
+// równowaga (wyrównane zyski z ha, cała ziemia użyta) przy danej pogodzie
+M.equilibrium=(N,r,w)=>{const A=M.A(N,r),Wc=M.W[w],T=N*M.LAND;
+  const has=z=>{const o={};M.CROPS.forEach(k=>{const base=A[k]*Wc[k]/(z+M.K[k]);o[k]=Math.max(0,(Math.pow(Math.max(base,1e-9),1/M.E)-1)/Wc[k])});return o};
+  const sum=z=>M.CROPS.reduce((s,k)=>s+has(z)[k],0);
+  let lo=-5,hi=400;for(let i=0;i<100;i++){const m=(lo+hi)/2;if(sum(m)>T)lo=m;else hi=m}
+  let z=(lo+hi)/2,ha=has(z); if(z<0){z=0;ha=has(0)} // gdyby zysk <0: nadwyżka ziemi leży odłogiem
+  return{z,ha}};
+const num=x=>Number.isFinite(+x)?+x:0;
+M.cleanPlan=(p,prev)=>{ // walidacja planu: całkowite ha, suma <= LAND; brak planu -> poprzedni
+  if(!p)return{plan:Object.assign({},prev||{pszenica:0,rzepak:0,ziemniaki:0}),missing:true};
+  const o={};let s=0;M.CROPS.forEach(k=>{let v=Math.max(0,Math.round(num(p[k])));o[k]=v;s+=v});
+  if(s>M.LAND){let f=M.LAND/s;let t=0;M.CROPS.forEach(k=>{o[k]=Math.floor(o[k]*f);t+=o[k]})}
+  return{plan:o,missing:false}};
+// r = numer rundy (1..12), w = pogoda faktyczna, plans = {kod:{...}}
+M.settle=(r,w,plans)=>{
+  const codes=Object.keys(plans),N=codes.length,Wc=M.W[w],Q={},ha={};
+  M.CROPS.forEach(k=>{ha[k]=0});codes.forEach(c=>M.CROPS.forEach(k=>{ha[k]+=plans[c][k]}));
+  M.CROPS.forEach(k=>{Q[k]=ha[k]*Wc[k]});
+  const p=M.price(N,r,Q),revHa={},profHa={},ptonne={};
+  M.CROPS.forEach(k=>{revHa[k]=Wc[k]*p[k];profHa[k]=revHa[k]-M.K[k];ptonne[k]=revHa[k]/(M.Y[k]*Wc[k])});
+  const profit={};codes.forEach(c=>{let s=0;M.CROPS.forEach(k=>{s+=plans[c][k]*profHa[k]});profit[c]=s});
+  const eq=M.equilibrium(N,r,w);
+  return{r,w,N,ha,Q,profHa,revHa,ptonne,profit,eqHa:eq.ha,eqZ:eq.z};
+};
+// deterministyczna (ziarno) prognoza pogody: trafna z p=FORECAST_ACC
+M.rng=a=>function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+M.forecasts=(seed=7)=>{const r=M.rng(seed),out=[];M.WEATHER.forEach(w=>{if(r()<M.FORECAST_ACC)out.push(w);else{const o=['N','G','D','H'].filter(x=>x!==w);out.push(o[Math.floor(r()*3)])}});return out};
+})(M4);
+// MODEL4-END
+if(typeof module!=='undefined')module.exports=M4;
+
+const M=M4,CROPS=M.CROPS,NAME=M.NAME;
+const $=s=>document.querySelector(s),app=$('#app');
+const f1=x=>(+x||0).toFixed(1).replace('.',','),f0=x=>Math.round(+x||0).toString();
+const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+let H={room:'',cfg:null,st:null,players:{},busy:false,running:false};
+const NEWS={
+ 1:[{tag:'gosp',ic:'house',h:'Dziedziczysz gospodarstwo',t:'20 ha pod Wrocławiem. Rynek jest dla Ciebie nowy, a ceny zależą od decyzji wszystkich rolników.'}],
+ [M.PRACTICE+M.SHOCK.round]:[{tag:'rynek',ic:'pump',h:'Nowe przepisy o biopaliwach',t:'Rośnie popyt na rzepak, bo trafia on do paliw. Zmiana obowiązuje od tej rundy i do końca gry.'}]};
+const newsFor=r=>NEWS[r]||[];
+async function createRoom(){const room=norm($('#room').value),weather=$('#wx').value==='1',dur=Math.max(30,+$('#dur').value||180);
+ if(!room){alert('Podaj kod sali');return}
+ const ex=await API.get(`rooms/${room}/cfg`);if(ex&&!confirm('Sala istnieje. Kontynuować (nie kasuje danych)? Anuluj = wróć.'))return;
+ if(!ex){await API.put(`rooms/${room}`,{cfg:{weather,dur,acc:M.FORECAST_ACC,W:weather?M.W:null,created:{'.sv':'timestamp'}},state:{phase:'lobby',round:0}})}
+ H.room=room;try{localStorage.setItem('gosp_host_room',room)}catch(e){}
+ await API.sync(`rooms/${room}/hostping`);H.cfg=await API.get(`rooms/${room}/cfg`);run()}
+function setup(){let sv='';try{sv=localStorage.getItem('gosp_host_room')||''}catch(e){}
+ app.innerHTML=`<h1>Panel prowadzącego</h1><div class="panel"><p class="muted">Ta karta przeglądarki liczy wyniki i musi zostać otwarta przez całą grę. Po odświeżeniu stan wraca z serwera.</p>
+ <label class="label">Serwer (baza)</label><input type="text" id="db" value="${API.base}" readonly>
+ <label class="label">Kod sali</label><input type="text" id="room" value="${sv}" placeholder="np. SALA1">
+ <label class="label">Wariant sali</label><select id="wx"><option value="0">Bez pogody (czysta pajęczyna)</option><option value="1">Z pogodą i prognozą</option></select>
+ <label class="label">Czas rundy (sekundy)</label><input type="text" id="dur" value="180">
+ <div><button id="create">Utwórz salę / wznów</button></div></div>`;
+ $('#create').onclick=createRoom}
+async function run(){if(H.running)return;H.running=true;render();
+ while(true){try{await loop()}catch(e){console.log(e);const b=$('#err');if(b)b.textContent='Błąd połączenia, próbuję ponownie…'}await sleep(1500)}}
+async function loop(){const room=H.room;const st=await API.get(`rooms/${room}/state`);H.st=st;
+ const pl=await API.get(`rooms/${room}/players`)||{};H.players=pl;
+ if(st.phase==='open'){const plans=await API.get(`rooms/${room}/plans/${st.round}`)||{};H.plans=plans;
+  const list=st.players||Object.keys(pl);const done=list.filter(c=>plans[c]).length;H.done=done;H.list=list;
+  if(!H.busy&&(done>=list.length||API.now()>=st.deadline)){await closeRound(st.round)}}
+ render()}
+const weatherOf=r=>H.cfg.weather?M.WEATHER[r-1]:'N';
+async function startRound(r){const room=H.room;const lock=r===1?Object.keys(H.players).sort():H.st.players;
+ const fc=M.forecasts(7)[r-1];
+ await API.put(`rooms/${room}/state`,{phase:'open',round:r,players:lock,deadline:API.now()+H.cfg.dur*1000,forecast:H.cfg.weather?fc:null,news:newsFor(r),n:lock.length})}
+async function closeRound(r){H.busy=true;try{const room=H.room;const st=await API.get(`rooms/${room}/state`);if(st.phase!=='open'||st.round!==r)return;
+ const plans=await API.get(`rooms/${room}/plans/${r}`)||{};const prevOwn=(await API.get(`rooms/${room}/own/${r-1}`))||{};
+ const clean={},missing={},rawt={};
+ st.players.forEach(c=>{const raw=plans[c]?{pszenica:plans[c].p,rzepak:plans[c].r,ziemniaki:plans[c].z}:null;const prev=prevOwn[c];
+  const cp=M.cleanPlan(raw,prev);clean[c]=cp.plan;if(cp.missing)missing[c]=1;rawt[c]=plans[c]?plans[c].t:null});
+ const w=weatherOf(r),s=M.settle(r,w,clean);
+ // suma skumulowana tylko z rund punktowanych
+ const oldlog=await API.get(`rooms/${room}/log`)||{};const cum={};st.players.forEach(c=>cum[c]=0);
+ Object.keys(oldlog).forEach(k=>{if(+k>M.PRACTICE&&+k<r)st.players.forEach(c=>{cum[c]+=(oldlog[k].profit[c]||0)})});
+ if(r>M.PRACTICE)st.players.forEach(c=>{cum[c]+=s.profit[c]});
+ const pub={w:H.cfg.weather?w:null,profHa:s.profHa,ptonne:s.ptonne,profit:s.profit,missing,cum};
+ await API.put(`rooms/${room}/own/${r}`,clean);
+ await API.put(`rooms/${room}/log/${r}`,{r,w,practice:r<=M.PRACTICE,ha:s.ha,Q:s.Q,profHa:s.profHa,ptonne:s.ptonne,eqHa:s.eqHa,eqZ:s.eqZ,profit:s.profit,plans:clean,missing,submitT:rawt,deadline:st.deadline,cum});
+ await API.put(`rooms/${room}/res/${r}`,pub);
+ await API.patch(`rooms/${room}/state`,{phase:'closed'});H.last=s}finally{H.busy=false}}
+async function nextOrEnd(){const r=H.st.round;if(r>=M.PRACTICE+M.ROUNDS){await API.patch(`rooms/${H.room}/state`,{phase:'end'})}else await startRound(r+1)}
+async function exportCSV(){const log=await API.get(`rooms/${H.room}/log`)||{};const rows=[['sala','wariant','runda_absolutna','runda_punktowana','probna','kod','pszenica_ha','rzepak_ha','ziemniaki_ha','odlog_ha','zysk_rundy','zysk_lacznie','brak_planu','czas_wyslania_s','pogoda','zysk_ha_pszenica','zysk_ha_rzepak','zysk_ha_ziemniaki','cena_t_pszenica','cena_t_rzepak','cena_t_ziemniaki','suma_ha_pszenica','suma_ha_rzepak','suma_ha_ziemniaki','row_ha_pszenica','row_ha_rzepak','row_ha_ziemniaki','row_zysk_z']];
+ Object.keys(log).map(Number).sort((a,b)=>a-b).forEach(r=>{const x=log[r],open=x.deadline-H.cfg.dur*1000;Object.keys(x.plans).sort().forEach(c=>{const p=x.plans[c];
+  rows.push([H.room,H.cfg.weather?'pogoda':'bez_pogody',r,Math.max(0,r-M.PRACTICE),x.practice?1:0,c,p.pszenica,p.rzepak,p.ziemniaki,M.LAND-p.pszenica-p.rzepak-p.ziemniaki,x.profit[c].toFixed(3),(x.cum[c]||0).toFixed(3),x.missing&&x.missing[c]?1:0,x.submitT&&x.submitT[c]?((x.submitT[c]-open)/1000).toFixed(1):'',x.w,
+   ...CROPS.map(k=>x.profHa[k].toFixed(3)),...CROPS.map(k=>x.ptonne[k].toFixed(3)),...CROPS.map(k=>x.ha[k]),...CROPS.map(k=>x.eqHa[k].toFixed(1)),x.eqZ.toFixed(2)])})});
+ const csv='﻿'+rows.map(r=>r.join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`gra_${H.room}.csv`;a.click()}
+function render(){const st=H.st;if(!st){return}
+ const sig=st.phase==='lobby'?'L'+Object.keys(H.players).join(','):st.phase==='open'?'O'+st.round+(H.done||0)+Math.ceil((st.deadline-API.now())/1000):st.phase+st.round;if(sig===H.sig)return;H.sig=sig;
+ const joined=Object.keys(H.players);const head=`<h1>Sala ${H.room} · ${H.cfg.weather?'z pogodą':'bez pogody'}</h1><div id="err" class="small bad"></div>`;
+ if(st.phase==='lobby'){app.innerHTML=head+`<div class="panel"><div class="big">${joined.length}</div><p>graczy dołączyło. Poproś uczestników o wejście na stronę gry i wpisanie kodu sali <b>${H.room}</b>.</p><div class="tags">${joined.sort().map(c=>`<span class="ok">${c}</span>`).join('')}</div>
+  <div><button id="st" ${joined.length<2?'disabled':''}>Zablokuj listę i zacznij rundę próbną 1</button></div></div>`;$('#st').onclick=()=>startRound(1);return}
+ const r=st.round,lab=r<=M.PRACTICE?`Runda próbna ${r}/${M.PRACTICE}`:`Runda ${r-M.PRACTICE}/${M.ROUNDS}`;
+ if(st.phase==='open'){const rem=Math.max(0,Math.ceil((st.deadline-API.now())/1000));const miss=(H.list||[]).filter(c=>!(H.plans&&H.plans[c]));
+  app.innerHTML=head+`<div class="panel"><h2>${lab}</h2><div class="grid2"><div><div class="label">Plany</div><div class="big">${H.done||0}/${(H.list||[]).length}</div></div><div><div class="label">Pozostało</div><div class="big">${Math.floor(rem/60)}:${String(rem%60).padStart(2,'0')}</div></div></div>
+   <div class="label">Jeszcze nie wysłali</div><div class="tags">${miss.sort().map(c=>`<span>${c}</span>`).join('')||'<span class="ok">wszyscy</span>'}</div>
+   <div class="row"><button id="cl">Zamknij rundę teraz</button><button class="ghost" id="ex1">+30 s</button></div></div>`;
+  $('#cl').onclick=()=>closeRound(r);$('#ex1').onclick=()=>API.patch(`rooms/${H.room}/state`,{deadline:st.deadline+30000});return}
+ if(st.phase==='closed'||st.phase==='end'){API.get(`rooms/${H.room}/log/${r}`).then(x=>{if(!x)return;
+  const T=CROPS.map(k=>`<tr><td>${NAME[k]}</td><td>${x.ha[k]}</td><td>${f1(x.eqHa[k])}</td><td>${f1(x.ptonne[k])}</td><td>${f1(x.profHa[k])}</td></tr>`).join('');
+  const top=Object.keys(x.cum).sort((a,b)=>x.cum[b]-x.cum[a]).slice(0,5);const nm=Object.keys(x.missing||{}).length;
+  app.innerHTML=head+`<div class="panel"><h2>${lab}: wyniki ${x.w!=='N'||H.cfg.weather?'· pogoda '+x.w:''}</h2><div class="scroll"><table><tr><th>Uprawa</th><th>ha (suma)</th><th>ha w równowadze</th><th>cena tys. zł/t</th><th>zysk z ha</th></tr>${T}</table></div>
+  <p class="muted small">Zysk w równowadze: ${f1(x.eqZ)} tys. zł/ha. Brak planu: ${nm}.</p>
+  ${r>M.PRACTICE?`<div class="label">Ranking (top 5)</div><div class="tags">${top.map((c,i)=>`<span>${i+1}. ${c} ${f1(x.cum[c])}</span>`).join('')}</div>`:''}
+  <div class="row">${st.phase==='closed'?`<button id="nx">${r>=M.PRACTICE+M.ROUNDS?'Zakończ grę':'Następna runda'}</button>`:'<b>Gra zakończona.</b>'}<button class="ghost" id="csv">Pobierz CSV</button></div></div>`;
+  const n=$('#nx');if(n)n.onclick=nextOrEnd;$('#csv').onclick=exportCSV})}}
+setup();
+</script></body></html>
