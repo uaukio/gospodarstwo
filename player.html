@@ -212,8 +212,9 @@ const f1=x=>(+x||0).toFixed(1).replace('.',','),f0=x=>Math.round(+x||0).toString
 const sgn=x=>((+x||0)>=0?'+':'−')+f1(Math.abs(x));
 const cname=k=>`<span style="color:${COL[k]};font-weight:600">${SYM[k]} ${NAME[k]}</span>`;
 const KEY='gospodarstwo_mp';
-let P={room:'',code:'',cfg:null,st:null,plan:{pszenica:0,rzepak:0,ziemniaki:0},sentRound:0,editing:false,restored:0,res:{},own:{},view:'',err:0};
+let P={room:'',code:'',cfg:null,st:null,plan:{pszenica:0,rzepak:0,ziemniaki:0},sentRound:0,editing:false,exp:{},expRound:0,expHist:{},restored:0,res:{},own:{},view:'',err:0};
 const saveP=()=>{try{localStorage.setItem(KEY,JSON.stringify({room:P.room,code:P.code}))}catch(e){}};
+const pnum=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>0&&x<1000?Math.round(x*100)/100:null};
 const loadP=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
 const LAT={'А':'A','В':'B','С':'C','Е':'E','Н':'H','І':'I','К':'K','М':'M','О':'O','Р':'P','Т':'T','Х':'X'};
 const norm=s=>String(s||'').toUpperCase().replace(/[А-ЯІ]/g,c=>LAT[c]||c).replace(/[^A-Z0-9]/g,'');
@@ -245,7 +246,8 @@ async function poll(){
      if(needRes){const r=await API.get(`rooms/${P.room}/res`);if(r)Object.keys(r).forEach(k=>{if(r[k])P.res[k]=r[k]});
        const o=await API.get(`rooms/${P.room}/own`);if(o)Object.keys(o).forEach(k=>{if(o[k]&&o[k][P.code])P.own[k]=o[k][P.code]})}
      if(st.phase==='open'&&P.sentRound!==st.round&&P.restored!==st.round){P.restored=st.round;const m=await API.get(`rooms/${P.room}/plans/${st.round}/${P.code}`);
-       if(m){P.plan={pszenica:m.p||0,rzepak:m.r||0,ziemniaki:m.z||0};P.sentRound=st.round;P.editing=false}}
+       if(m){P.plan={pszenica:m.p||0,rzepak:m.r||0,ziemniaki:m.z||0};P.sentRound=st.round;P.editing=false;if(m.e){P.exp={pszenica:m.e.p,rzepak:m.e.r,ziemniaki:m.e.z};P.expRound=st.round;P.expHist[st.round]={...P.exp}}}}
+     if(st.phase==='closed'||st.phase==='end'){for(let k=1;k<=st.round;k++){if(P.expHist[k]===undefined){const m=await API.get(`rooms/${P.room}/plans/${k}/${P.code}`);P.expHist[k]=(m&&m.e)?{pszenica:m.e.p,rzepak:m.e.r,ziemniaki:m.e.z}:null}}}
      P.st=st;route()}
    else{P.st=null;route()}
  }catch(e){P.err++;if(P.err>3)banner('Brak połączenia. Próbuję ponownie…')}
@@ -264,7 +266,7 @@ const hud=()=>{const r=rnd(),c=myCum(),rk=P.res[r-1]?rankOf(r-1):null;return `<d
  <div><span class="label">Zysk łącznie</span><b>${sgn(c)}</b></div>
  <div><span class="label">Miejsce</span><b>${rk&&!isPr(r-1)?rk.rank+'/'+rk.of:'–'}</b></div></div></div><div id="bn" class="small muted"></div>`};
 function viewWait(){app.innerHTML=`<div class="panel" style="align-items:center;text-align:center;padding:36px 16px"><div class="av" style="width:90px;height:90px">${farmerSVG('ok',90)}</div><h2>Dołączono jako ${P.code}</h2><p class="muted">Poczekaj na start. Gra zacznie się, gdy prowadzący rozpocznie rundę 1.</p></div><div id="bn" class="small muted"></div>`}
-function viewSow(){const st=P.st,r=st.round;
+function viewSow(){const st=P.st,r=st.round;if(P.expRound!==r){P.exp={};P.expRound=r}
  const hist=Object.keys(P.res).map(Number).sort((a,b)=>a-b).filter(k=>k<r);
  const last=P.res[r-1];
  const nz=CROPS.map(k=>`<div class="tile" style="--c:${COL[k]}"><div class="top">${cropIcon(k,36)}<h3 style="color:${COL[k]}">${NAME[k]}</h3></div>
@@ -279,12 +281,13 @@ function viewSow(){const st=P.st,r=st.round;
  app.innerHTML=`${hud()}
  <div class="panel" style="flex-direction:row;justify-content:space-between;align-items:center"><div>${isPr(r)?'<span class="badge">próbna</span> ':''}<b>${label(r)}</b><div class="small muted">Zasiej, ile chcesz (max ${LAND} ha). Reszta leży odłogiem i nic nie kosztuje.</div></div><div class="timer" id="tm">–:––</div></div>
  ${wx}${paper}<div class="tiles">${nz}</div>
+ <div class="panel"><h3>Twoja prognoza cen</h3><p class="small muted">Zanim zdecydujesz, wpisz, jakiej ceny (tys. zł za tonę) oczekujesz w tej rundzie. Po rundzie zobaczysz, jak blisko byłeś.</p>${CROPS.map(k=>`<div class="kv" style="align-items:center"><span style="display:flex;gap:8px;align-items:center">${cropIcon(k,26)}<b style="color:${COL[k]}">${NAME[k]}</b></span><input type="text" inputmode="decimal" id="e_${k}" data-e="${k}" placeholder="np. 4,0" style="width:96px;text-align:right" value="${P.exp[k]!=null?String(P.exp[k]).replace('.',','):''}"></div>`).join('')}</div>
  <div class="panel"><h3>Twój plan</h3>${CROPS.map(k=>`<div class="crop" style="--c:${COL[k]}"><div class="row" style="justify-content:space-between">${cropIcon(k,34)}<h3 style="flex:1">${NAME[k]}</h3><div class="num small" id="c_${k}"></div></div>
   <div class="stepper"><button class="ghost" data-k="${k}" data-d="-1" aria-label="mniej">−</button><b id="v_${k}">0</b><button class="ghost" data-k="${k}" data-d="1" aria-label="więcej">+</button></div>
   <input type="range" min="0" max="${LAND}" step="1" id="r_${k}" data-k="${k}" aria-label="${NAME[k]} ha"></div>`).join('')}
  <div class="kv"><span>Odłogiem</span><span id="fallow"></span></div></div>
  <div class="dock"><div><div class="info"><span class="label">Koszt planu</span><b id="cost">0 tys. zł</b></div><div class="btnrow"><button id="send">Wyślij plan</button></div></div></div>`;
- CROPS.forEach(k=>{$('#r_'+k).oninput=e=>setHa(k,+e.target.value)});
+ CROPS.forEach(k=>{$('#r_'+k).oninput=e=>setHa(k,+e.target.value);$('#e_'+k).oninput=e=>{P.exp[k]=pnum(e.target.value);e.target.style.borderColor=''}});
  document.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>setHa(b.dataset.k,P.plan[b.dataset.k]+ +b.dataset.d));
  $('#send').onclick=sendPlan;setHa();tickTimer()}
 function setHa(k,v){if(k){const others=CROPS.reduce((s,c)=>c===k?s:s+P.plan[c],0);P.plan[k]=Math.max(0,Math.min(LAND-others,Math.round(v)))}
@@ -292,25 +295,31 @@ function setHa(k,v){if(k){const others=CROPS.reduce((s,c)=>c===k?s:s+P.plan[c],0
  CROPS.forEach(c=>{const a=$('#v_'+c);if(!a)return;a.textContent=P.plan[c];$('#r_'+c).value=P.plan[c];$('#c_'+c).textContent=f0(P.plan[c]*K[c])+' tys. zł'});
  const fa=$('#fallow');if(fa)fa.textContent=(LAND-tot)+' ha';const co=$('#cost');if(co)co.textContent=f0(CROPS.reduce((s,c)=>s+P.plan[c]*K[c],0))+' tys. zł';
  const sb=$('#send');if(sb&&P.sentRound===rnd()){sb.textContent='Zaktualizuj plan'}}
-async function sendPlan(){const r=rnd(),sb=$('#send');sb.disabled=true;
- try{await API.put(`rooms/${P.room}/plans/${r}/${P.code}`,{p:P.plan.pszenica,r:P.plan.rzepak,z:P.plan.ziemniaki,t:{'.sv':'timestamp'}});P.sentRound=r;P.editing=false;P.view='sent:'+r;viewSent()}
+async function sendPlan(){const r=rnd(),sb=$('#send');const bad=CROPS.filter(k=>!pnum($('#e_'+k).value));
+ if(bad.length){bad.forEach(k=>$('#e_'+k).style.borderColor='var(--bad)');banner('Wpisz prognozę ceny dla każdej uprawy (liczba większa od 0).');$('#e_'+bad[0]).scrollIntoView({block:'center'});return}
+ CROPS.forEach(k=>{P.exp[k]=pnum($('#e_'+k).value)});banner('');sb.disabled=true;
+ try{await API.put(`rooms/${P.room}/plans/${r}/${P.code}`,{p:P.plan.pszenica,r:P.plan.rzepak,z:P.plan.ziemniaki,e:{p:P.exp.pszenica,r:P.exp.rzepak,z:P.exp.ziemniaki},t:{'.sv':'timestamp'}});P.sentRound=r;P.editing=false;P.expHist[r]={...P.exp};P.view='sent:'+r;viewSent()}
  catch(e){banner('Nie udało się wysłać. Spróbuj jeszcze raz.');sb.disabled=false}}
 function viewSent(){const r=rnd();app.innerHTML=`${hud()}<div class="panel" style="align-items:center;text-align:center;padding:30px 16px"><div class="av" style="width:80px;height:80px">${farmerSVG('happy',80)}</div><h2>Plan wysłany</h2>
  <p>${CROPS.map(k=>`${cname(k)}: <b>${P.plan[k]} ha</b>`).join('<br>')}<br>Odłogiem: <b>${LAND-CROPS.reduce((s,c)=>s+P.plan[c],0)} ha</b></p>
+ <p class="small muted">Prognoza cen: ${CROPS.map(k=>`${cname(k)} <b>${f1(P.exp[k])}</b>`).join(' · ')} tys. zł/t</p>
  <p class="muted small">Czekamy na pozostałych graczy. Do końca czasu możesz zmienić plan.</p><div class="timer" id="tm">–:––</div><button class="ghost" id="chg">Zmień plan</button></div>`;
  $('#chg').onclick=()=>{P.editing=true;P.view='sow:'+r;viewSow()};tickTimer()}
 function tickTimer(){const el=$('#tm');if(!el||!P.st||P.st.phase!=='open')return;const ms=Math.max(0,P.st.deadline-API.now()),s=Math.ceil(ms/1000);
  el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;el.classList.toggle('low',s<=30)}
+function expErr(r){const e=P.expHist[r],x=P.res[r];if(!e||!x)return null;const o={};let sum=0,n=0;CROPS.forEach(k=>{if(e[k]!=null&&x.ptonne[k]>0){o[k]=Math.abs(e[k]-x.ptonne[k])/x.ptonne[k]*100;sum+=o[k];n++}});return n?{by:o,avg:sum/n}:null}
+function expPanel(r,x){const e=P.expHist[r],er=expErr(r);if(!e||!er)return '';return `<div class="panel"><h3>Twoje prognozy cen</h3>${CROPS.map(k=>`<div class="kv"><span>${NAME[k]}</span><span>prognoza <b>${f1(e[k])}</b> · faktycznie <b>${f1(x.ptonne[k])}</b> · błąd <b>${Math.round(er.by[k])}%</b></span></div>`).join('')}<p class="small">Średni błąd prognozy: <b>${Math.round(er.avg)}%</b></p></div>`}
 function viewRes(){const r=P.st.round,x=P.res[r];if(!x){app.innerHTML=`<div class="panel"><p>Liczymy wyniki…</p></div>`;P.view='';return}
  const my=x.profit[P.code]||0,pl=P.own[r]||{pszenica:0,rzepak:0,ziemniaki:0},rk=rankOf(r);
  const w=x.w&&P.cfg.weather?`<div class="wx" style="background:${WBG[x.w]}"><div class="wx-top"><div class="ic">${wIcon(x.w,48)}</div><div><div class="label" style="color:#fff;opacity:.9">Pogoda w tym sezonie</div><div class="wx-name">${WNAME[x.w]}</div></div></div></div>`:'';
  const rows=CROPS.map(k=>{const prof=pl[k]*x.profHa[k];return `<div class="rc" style="--c:${COL[k]}"><div class="hd">${cropIcon(k,32)}<b>${NAME[k]}</b><span class="pill ${pl[k]===0?'z':prof>=0?'p':'n'}">${pl[k]===0?'nie siałeś':sgn(prof)+' tys. zł'}</span></div>
   <div class="chips"><span class="chip2">${pl[k]} ha</span><span class="chip2">cena <b>${f1(x.ptonne[k])}</b> tys. zł/t</span><span class="chip2">zysk z ha <b>${sgn(x.profHa[k])}</b></span></div></div>`}).join('');
  app.innerHTML=`${hud()}<div class="panel"><div class="label">${label(r)}${isPr(r)?' · nie liczy się do rankingu':''}</div><h2 class="${my>=0?'pos':'neg'}">${sgn(my)} tys. zł</h2>${x.missing&&x.missing[P.code]?'<p class="small bad">Nie wysłałeś planu na czas, użyto poprzedniego.</p>':''}${rk&&!isPr(r)?`<p>Miejsce po tej rundzie: <b>${rk.rank} z ${rk.of}</b></p>`:''}</div>
- ${w}${rows}<div class="panel muted small">Zysk z hektara to przychód minus koszt. Na następną rundę możesz zmienić plan. Poczekaj, aż prowadzący ją rozpocznie.</div>`}
+ ${w}${rows}${expPanel(r,x)}<div class="panel muted small">Zysk z hektara to przychód minus koszt. Na następną rundę możesz zmienić plan. Poczekaj, aż prowadzący ją rozpocznie.</div>`}
+function accEnd(){const rs=Object.keys(P.res).map(Number).filter(k=>k>PRACTICE);let sum=0,n=0;rs.forEach(k=>{const er=expErr(k);if(er){sum+=er.avg;n++}});return n?`<p>Średni błąd Twoich prognoz cen: <b>${Math.round(sum/n)}%</b> (rundy punktowane).</p>`:''}
 function viewEnd(){const r=P.st.round,rk=rankOf(r)||rankOf(r-1),c=myCum();
  const ser=Object.keys(P.res).map(Number).filter(k=>k>PRACTICE).sort((a,b)=>a-b).map(k=>P.res[k].cum[P.code]||0);
  app.innerHTML=`<div class="scene hero">${sceneSVG('G')}<div class="cap"><div><div class="label" style="color:#fff;opacity:.9">Koniec gry</div><b>${rk?'Miejsce '+rk.rank+' z '+rk.of:'Dziękujemy!'}</b></div></div></div>
- <div class="panel"><h2>Łączny zysk: ${sgn(c)} tys. zł</h2><div>${ser.length>1?spark(ser,'var(--accent)',300,60):''}</div><p>Dziękujemy za udział. Prosimy nie omawiać przebiegu gry z osobami, które jeszcze nie grały.</p></div>`}
+ <div class="panel"><h2>Łączny zysk: ${sgn(c)} tys. zł</h2><div>${ser.length>1?spark(ser,'var(--accent)',300,60):''}</div>${accEnd()}<p>Dziękujemy za udział. Prosimy nie omawiać przebiegu gry z osobami, które jeszcze nie grały.</p></div>`}
 join();
 </script></body></html>

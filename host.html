@@ -231,9 +231,9 @@ async function startRound(r){const room=H.room;const lock=r===1?Object.keys(H.pl
  await API.put(`rooms/${room}/state`,{phase:'open',round:r,players:lock,deadline:API.now()+H.cfg.dur*1000,forecast:H.cfg.weather?fc:null,news:newsFor(r),n:lock.length})}
 async function closeRound(r){H.busy=true;try{const room=H.room;const st=await API.get(`rooms/${room}/state`);if(st.phase!=='open'||st.round!==r)return;
  const plans=await API.get(`rooms/${room}/plans/${r}`)||{};const prevOwn=(await API.get(`rooms/${room}/own/${r-1}`))||{};
- const clean={},missing={},rawt={};
+ const clean={},missing={},rawt={},expo={};
  st.players.forEach(c=>{const raw=plans[c]?{pszenica:plans[c].p,rzepak:plans[c].r,ziemniaki:plans[c].z}:null;const prev=prevOwn[c];
-  const cp=M.cleanPlan(raw,prev);clean[c]=cp.plan;if(cp.missing)missing[c]=1;rawt[c]=plans[c]?plans[c].t:null});
+  const cp=M.cleanPlan(raw,prev);clean[c]=cp.plan;if(cp.missing)missing[c]=1;rawt[c]=plans[c]?plans[c].t:null;const e=plans[c]&&plans[c].e;expo[c]=e&&[e.p,e.r,e.z].every(v=>typeof v==='number'&&v>0&&v<1000)?{pszenica:e.p,rzepak:e.r,ziemniaki:e.z}:null});
  const w=weatherOf(r),s=M.settle(r,w,clean);
  // suma skumulowana tylko z rund punktowanych
  const oldlog=await API.get(`rooms/${room}/log`)||{};const cum={};st.players.forEach(c=>cum[c]=0);
@@ -241,14 +241,14 @@ async function closeRound(r){H.busy=true;try{const room=H.room;const st=await AP
  if(r>M.PRACTICE)st.players.forEach(c=>{cum[c]+=s.profit[c]});
  const pub={w:H.cfg.weather?w:null,profHa:s.profHa,ptonne:s.ptonne,profit:s.profit,missing,cum};
  await API.put(`rooms/${room}/own/${r}`,clean);
- await API.put(`rooms/${room}/log/${r}`,{r,w,practice:r<=M.PRACTICE,ha:s.ha,Q:s.Q,profHa:s.profHa,ptonne:s.ptonne,eqHa:s.eqHa,eqZ:s.eqZ,profit:s.profit,plans:clean,missing,submitT:rawt,deadline:st.deadline,cum});
+ await API.put(`rooms/${room}/log/${r}`,{r,w,practice:r<=M.PRACTICE,ha:s.ha,Q:s.Q,profHa:s.profHa,ptonne:s.ptonne,eqHa:s.eqHa,eqZ:s.eqZ,profit:s.profit,plans:clean,missing,submitT:rawt,exp:expo,deadline:st.deadline,cum});
  await API.put(`rooms/${room}/res/${r}`,pub);
  await API.patch(`rooms/${room}/state`,{phase:'closed'});H.last=s}finally{H.busy=false}}
 async function nextOrEnd(){const r=H.st.round;if(r>=M.PRACTICE+M.ROUNDS){await API.patch(`rooms/${H.room}/state`,{phase:'end'})}else await startRound(r+1)}
-async function exportCSV(){const log=await API.get(`rooms/${H.room}/log`)||{};const rows=[['sala','wariant','runda_absolutna','runda_punktowana','probna','kod','pszenica_ha','rzepak_ha','ziemniaki_ha','odlog_ha','zysk_rundy','zysk_lacznie','brak_planu','czas_wyslania_s','pogoda','zysk_ha_pszenica','zysk_ha_rzepak','zysk_ha_ziemniaki','cena_t_pszenica','cena_t_rzepak','cena_t_ziemniaki','suma_ha_pszenica','suma_ha_rzepak','suma_ha_ziemniaki','row_ha_pszenica','row_ha_rzepak','row_ha_ziemniaki','row_zysk_z']];
+async function exportCSV(){const log=await API.get(`rooms/${H.room}/log`)||{};const rows=[['sala','wariant','runda_absolutna','runda_punktowana','probna','kod','pszenica_ha','rzepak_ha','ziemniaki_ha','odlog_ha','zysk_rundy','zysk_lacznie','brak_planu','czas_wyslania_s','pogoda','zysk_ha_pszenica','zysk_ha_rzepak','zysk_ha_ziemniaki','cena_t_pszenica','cena_t_rzepak','cena_t_ziemniaki','suma_ha_pszenica','suma_ha_rzepak','suma_ha_ziemniaki','row_ha_pszenica','row_ha_rzepak','row_ha_ziemniaki','row_zysk_z','prog_cena_pszenica','prog_cena_rzepak','prog_cena_ziemniaki']];
  Object.keys(log).map(Number).sort((a,b)=>a-b).forEach(r=>{const x=log[r];if(!x)return;const open=x.deadline-H.cfg.dur*1000;Object.keys(x.plans).sort().forEach(c=>{const p=x.plans[c];
   rows.push([H.room,H.cfg.weather?'pogoda':'bez_pogody',r,Math.max(0,r-M.PRACTICE),x.practice?1:0,c,p.pszenica,p.rzepak,p.ziemniaki,M.LAND-p.pszenica-p.rzepak-p.ziemniaki,x.profit[c].toFixed(3),(x.cum[c]||0).toFixed(3),x.missing&&x.missing[c]?1:0,x.submitT&&x.submitT[c]?((x.submitT[c]-open)/1000).toFixed(1):'',x.w,
-   ...CROPS.map(k=>x.profHa[k].toFixed(3)),...CROPS.map(k=>x.ptonne[k].toFixed(3)),...CROPS.map(k=>x.ha[k]),...CROPS.map(k=>x.eqHa[k].toFixed(1)),x.eqZ.toFixed(2)])})});
+   ...CROPS.map(k=>x.profHa[k].toFixed(3)),...CROPS.map(k=>x.ptonne[k].toFixed(3)),...CROPS.map(k=>x.ha[k]),...CROPS.map(k=>x.eqHa[k].toFixed(1)),x.eqZ.toFixed(2),...CROPS.map(k=>x.exp&&x.exp[c]&&x.exp[c][k]!=null?x.exp[c][k]:'')])})});
  const csv='﻿'+rows.map(r=>r.join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`gra_${H.room}.csv`;a.click()}
 function render(){const st=H.st;if(!st){return}
  const sig=st.phase==='lobby'?'L'+Object.keys(H.players).join(','):st.phase==='open'?'O'+st.round+(H.done||0)+Math.ceil((st.deadline-API.now())/1000):st.phase+st.round;if(sig===H.sig)return;H.sig=sig;
