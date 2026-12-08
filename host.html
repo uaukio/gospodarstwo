@@ -201,8 +201,12 @@ const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 let H={room:'',cfg:null,st:null,players:{},busy:false,running:false};
 const NEWS={
  1:[{tag:'gosp',ic:'house',h:'Dziedziczysz gospodarstwo',t:'20 ha pod Wrocławiem. Rynek jest dla Ciebie nowy, a ceny zależą od decyzji wszystkich rolników.'}],
+ 3:[{tag:'gosp',ic:'tractor',h:'Sąsiad kupił nowy traktor',t:'Chwali się ciągnikiem na całą wieś. O opłacalności upraw nadal decyduje jednak rynek.'}],
+ 5:[{tag:'pol',ic:'gov',h:'Gmina zmienia formularze wniosków',t:'Rolnicy narzekają na papierologię. Na koszty i ceny nie ma to wpływu.'}],
+ 7:[{tag:'gosp',ic:'news',h:'Dzień otwarty w gospodarstwie',t:'Rolnicy z okolicy wymieniają się doświadczeniami. Każdy zasiewa po swojemu.'}],
+ 10:[{tag:'gosp',ic:'shield',h:'Targi rolnicze we Wrocławiu',t:'Producenci maszyn pokazują nowości. Dla Twojego gospodarstwa to tylko ciekawostka.'}],
  [M.PRACTICE+M.SHOCK.round]:[{tag:'rynek',ic:'pump',h:'Nowe przepisy o biopaliwach',t:'Rośnie popyt na rzepak, bo trafia on do paliw. Zmiana obowiązuje od tej rundy i do końca gry.'}]};
-const EXP_ROUNDS=[2,3,6,8,11],POLLS={5:'drivers',7:'conf',10:'strat'}; // prognozy cen: próbna 2 + punktowane 1,4,6,9; pytania: punktowane 3,5,8
+const EXP_ROUNDS=[],POLLS={5:'drivers',7:'conf',10:'strat'}; // prognozy cen: próbna 2 + punktowane 1,4,6,9; pytania: punktowane 3,5,8
 const newsFor=r=>NEWS[r]||[];
 async function createRoom(){const room=norm($('#room').value),weather=$('#wx').value==='1',dur=Math.max(30,+$('#dur').value||180);
  if(!room){alert('Podaj kod sali');return}
