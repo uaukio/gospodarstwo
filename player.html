@@ -213,7 +213,7 @@ const sgn=x=>((+x||0)>=0?'+':'−')+f1(Math.abs(x));
 const cname=k=>`<span style="color:${COL[k]};font-weight:600">${SYM[k]} ${NAME[k]}</span>`;
 const KEY='gospodarstwo_mp';
 let P={room:'',code:'',cfg:null,st:null,plan:{pszenica:0,rzepak:0,ziemniaki:0},sentRound:0,editing:false,exp:{},poll:null,expRound:0,expHist:{},restored:0,res:{},own:{},view:'',err:0};
-const saveP=()=>{try{localStorage.setItem(KEY,JSON.stringify({room:P.room,code:P.code}))}catch(e){}};
+const saveP=()=>{try{localStorage.setItem(KEY,JSON.stringify({room:P.room,code:P.code,ts:Date.now()}))}catch(e){}};
 const POLLQ={drivers:{t:'Co najbardziej wpłynęło na Twój plan w tej rundzie?',o:[['last','Ostatnie ceny'],['prof','Zysk z hektara w poprzedniej rundzie'],['wx','Prognoza pogody'],['gut','Intuicja albo próba nowej strategii'],['same','Nie zmieniałem planu']]},
  conf:{t:'Jak bardzo jesteś pewien swojej decyzji w tej rundzie?',o:[['1','1 – wcale'],['2','2'],['3','3'],['4','4'],['5','5 – bardzo']]},
  strat:{t:'Jak najlepiej opisuje Twoją dotychczasową strategię?',o:[['fix','Trzymam się mniej więcej stałego planu'],['react','Reaguję na ostatnie ceny'],['pred','Próbuję przewidzieć, co zrobią inni'],['gut','Działam intuicyjnie']]}};
@@ -239,7 +239,9 @@ function join(){const sv=loadP()||{};app.innerHTML=`
    if(st&&st.phase!=='lobby'&&!known){$('#msg').textContent='Gra już się rozpoczęła. Zgłoś się do prowadzącego.';return chk()}
    P.room=room;P.code=code;saveP();await API.sync(`rooms/${room}/players/${code}/t`);
    await API.patch(`rooms/${room}/players/${code}`,{joined:true,ua:navigator.userAgent.slice(0,60)});
-   P.cfg=cfg;start()}catch(e){$('#msg').textContent='Brak połączenia z serwerem. Spróbuj ponownie.';chk()}}}
+   P.cfg=cfg;start()}catch(e){$('#msg').textContent='Brak połączenia z serwerem. Spróbuj ponownie.';chk()}}
+ if(sv.room&&sv.code&&Date.now()-(sv.ts||0)<3*3600*1000)(async()=>{try{const cfg=await API.get(`rooms/${sv.room}/cfg`),st=await API.get(`rooms/${sv.room}/state`),known=await API.get(`rooms/${sv.room}/players/${sv.code}`);
+  if(cfg&&st&&st.phase!=='end'&&known){P.room=sv.room;P.code=sv.code;saveP();await API.sync(`rooms/${sv.room}/players/${sv.code}/t`);P.cfg=cfg;start()}}catch(e){}})()}
 function start(){poll();setInterval(tickTimer,250)}
 async function poll(){
  while(true){try{
@@ -267,9 +269,12 @@ function rankOf(r){const x=P.res[r];if(!x||!x.cum)return null;const mine=x.cum[P
 const hud=()=>{const r=rnd(),c=myCum(),rk=P.res[r-1]?rankOf(r-1):null;return `<div class="hud"><div class="av">${farmerSVG(c>=0?'ok':'sad',52)}</div><div class="stats">
  <div><span class="label">${isPr(r)?'Próbna':'Runda'}</span><b>${isPr(r)?r+'/'+PRACTICE:(r-PRACTICE)+'/'+ROUNDS}</b></div>
  <div><span class="label">Zysk łącznie</span><b>${sgn(c)}</b></div>
- <div><span class="label">Miejsce</span><b>${rk&&!isPr(r-1)?rk.rank+'/'+rk.of:'–'}</b></div></div></div><div id="bn" class="small muted"></div>`};
+ <div><span class="label">Miejsce</span><b>${rk&&!isPr(r-1)?rk.rank+'/'+rk.of:'–'}</b></div></div></div><div id="bn" class="small muted"></div><div class="small muted"><a href="#" id="lg">Nie jesteś ${P.code}? Wyjdź</a></div>`};
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='lg'){e.preventDefault();try{localStorage.removeItem(KEY)}catch(_){}location.reload()}});
 function viewWait(){app.innerHTML=`<div class="panel" style="align-items:center;text-align:center;padding:36px 16px"><div class="av" style="width:90px;height:90px">${farmerSVG('ok',90)}</div><h2>Dołączono jako ${P.code}</h2><p class="muted">Poczekaj na start. Gra zacznie się, gdy prowadzący rozpocznie rundę 1.</p></div><div id="bn" class="small muted"></div>`}
 function viewSow(){const st=P.st,r=st.round;if(P.expRound!==r){P.exp={};P.poll=null;P.expRound=r}
+ if(P.sentRound!==r&&P.draftRound!==r){P.draftRound=r;let d=null;try{d=JSON.parse(localStorage.getItem(`gosp_d_${P.room}_${P.code}_${r}`)||'null')}catch(e){}
+  if(d&&CROPS.every(k=>typeof d[k]==='number'))P.plan=d;else if(!CROPS.some(k=>P.plan[k])&&P.own[r-1]){const o=P.own[r-1];P.plan={pszenica:o.pszenica||0,rzepak:o.rzepak||0,ziemniaki:o.ziemniaki||0}}}
  const hist=Object.keys(P.res).map(Number).sort((a,b)=>a-b).filter(k=>k<r);
  const last=P.res[r-1];
  const nz=CROPS.map(k=>`<div class="tile" style="--c:${COL[k]}"><div class="top">${cropIcon(k,36)}<h3 style="color:${COL[k]}">${NAME[k]}</h3></div>
@@ -295,7 +300,7 @@ function viewSow(){const st=P.st,r=st.round;if(P.expRound!==r){P.exp={};P.poll=n
  document.querySelectorAll('input[name=pq]').forEach(i=>i.onchange=()=>{P.poll=i.value});
  document.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>setHa(b.dataset.k,P.plan[b.dataset.k]+ +b.dataset.d));
  $('#send').onclick=sendPlan;setHa();tickTimer()}
-function setHa(k,v){if(k){const others=CROPS.reduce((s,c)=>c===k?s:s+P.plan[c],0);P.plan[k]=Math.max(0,Math.min(LAND-others,Math.round(v)))}
+function setHa(k,v){if(k){const others=CROPS.reduce((s,c)=>c===k?s:s+P.plan[c],0);P.plan[k]=Math.max(0,Math.min(LAND-others,Math.round(v)));try{localStorage.setItem(`gosp_d_${P.room}_${P.code}_${rnd()}`,JSON.stringify(P.plan))}catch(e){}}
  const tot=CROPS.reduce((s,c)=>s+P.plan[c],0);
  CROPS.forEach(c=>{const a=$('#v_'+c);if(!a)return;a.textContent=P.plan[c];$('#r_'+c).value=P.plan[c];$('#c_'+c).textContent=f0(P.plan[c]*K[c])+' tys. zł'});
  const fa=$('#fallow');if(fa)fa.textContent=(LAND-tot)+' ha';const co=$('#cost');if(co)co.textContent=f0(CROPS.reduce((s,c)=>s+P.plan[c]*K[c],0))+' tys. zł';
@@ -304,8 +309,9 @@ async function sendPlan(){const r=rnd(),sb=$('#send');const st0=P.st,bad=st0.exp
  if(st0.q&&!P.poll){banner('Wybierz odpowiedź na krótkie pytanie.');const pq=document.querySelector('input[name=pq]');if(pq)pq.scrollIntoView({block:'center'});return}
  if(bad.length){bad.forEach(k=>$('#e_'+k).style.borderColor='var(--bad)');banner('Wpisz prognozę ceny dla każdej uprawy (liczba większa od 0).');$('#e_'+bad[0]).scrollIntoView({block:'center'});return}
  if(st0.exp)CROPS.forEach(k=>{P.exp[k]=pnum($('#e_'+k).value)});banner('');sb.disabled=true;
- try{await API.put(`rooms/${P.room}/plans/${r}/${P.code}`,{p:P.plan.pszenica,r:P.plan.rzepak,z:P.plan.ziemniaki,e:P.st.exp?{p:P.exp.pszenica,r:P.exp.rzepak,z:P.exp.ziemniaki}:undefined,q:P.st.q?{id:P.st.q,v:P.poll}:undefined,t:{'.sv':'timestamp'}});P.sentRound=r;P.editing=false;if(P.st.exp)P.expHist[r]={...P.exp};P.view='sent:'+r;viewSent()}
- catch(e){banner('Nie udało się wysłać. Spróbuj jeszcze raz.');sb.disabled=false}}
+ let ok=false;for(let n=0;n<4&&!ok;n++){try{await API.put(`rooms/${P.room}/plans/${r}/${P.code}`,{p:P.plan.pszenica,r:P.plan.rzepak,z:P.plan.ziemniaki,e:P.st.exp?{p:P.exp.pszenica,r:P.exp.rzepak,z:P.exp.ziemniaki}:undefined,q:P.st.q?{id:P.st.q,v:P.poll}:undefined,t:{'.sv':'timestamp'}});ok=true}catch(e){banner('Brak połączenia. Ponawiam wysyłanie…');await sleep(1500)}}
+ if(!ok){banner('Nie udało się wysłać planu. Sprawdź internet i naciśnij „Wyślij plan” jeszcze raz.');sb.disabled=false;return}
+ P.sentRound=r;P.editing=false;if(P.st.exp)P.expHist[r]={...P.exp};P.view='sent:'+r;viewSent()}
 function viewSent(){const r=rnd();app.innerHTML=`${hud()}<div class="panel" style="align-items:center;text-align:center;padding:30px 16px"><div class="av" style="width:80px;height:80px">${farmerSVG('happy',80)}</div><h2>Plan wysłany</h2>
  <p>${CROPS.map(k=>`${cname(k)}: <b>${P.plan[k]} ha</b>`).join('<br>')}<br>Odłogiem: <b>${LAND-CROPS.reduce((s,c)=>s+P.plan[c],0)} ha</b></p>
  ${P.st&&P.st.exp?`<p class="small muted">Prognoza cen: ${CROPS.map(k=>`${cname(k)} <b>${f1(P.exp[k])}</b>`).join(' · ')} tys. zł/t</p>`:''}

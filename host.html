@@ -207,24 +207,32 @@ const NEWS={
  10:[{tag:'gosp',ic:'shield',h:'Targi rolnicze we Wrocławiu',t:'Producenci maszyn pokazują nowości. Dla Twojego gospodarstwa to tylko ciekawostka.'}],
  [M.PRACTICE+M.SHOCK.round]:[{tag:'rynek',ic:'pump',h:'Nowe przepisy o biopaliwach',t:'Rośnie popyt na rzepak, bo trafia on do paliw. Zmiana obowiązuje od tej rundy i do końca gry.'}]};
 const EXP_ROUNDS=[],POLLS={5:'drivers',7:'conf',10:'strat'}; // prognozy cen: próbna 2 + punktowane 1,4,6,9; pytania: punktowane 3,5,8
-const newsFor=r=>NEWS[r]||[];
-async function createRoom(){const room=norm($('#room').value),weather=$('#wx').value==='1',dur=Math.max(30,+$('#dur').value||180);
+const BASE_NEWS=r=>r===1||r===M.PRACTICE+M.SHOCK.round;
+const newsFor=r=>(NEWS[r]||[]).filter(()=>BASE_NEWS(r)||(H.cfg&&H.cfg.extra));
+async function createRoom(){const room=norm($('#room').value),weather=$('#wx').value==='1',dur=Math.max(30,+$('#dur').value||180),extra=$('#nw').value==='1';
  if(!room){alert('Podaj kod sali');return}
- const ex=await API.get(`rooms/${room}/cfg`); if(!ex){await API.put(`rooms/${room}`,{cfg:{weather,dur,acc:M.FORECAST_ACC,W:weather?M.W:null,created:{'.sv':'timestamp'}},state:{phase:'lobby',round:0}})}
+ const ex=await API.get(`rooms/${room}/cfg`); if(!ex){await API.put(`rooms/${room}`,{cfg:{weather,extra,dur,acc:M.FORECAST_ACC,W:weather?M.W:null,created:{'.sv':'timestamp'}},state:{phase:'lobby',round:0}})}
  H.room=room;try{localStorage.setItem('gosp_host_room',room)}catch(e){}
- await API.sync(`rooms/${room}/hostping`);H.cfg=await API.get(`rooms/${room}/cfg`);run()}
+ await API.sync(`rooms/${room}/hostsync`);H.cfg=await API.get(`rooms/${room}/cfg`);run()}
 function setup(){let sv='';try{sv=localStorage.getItem('gosp_host_room')||''}catch(e){}
  app.innerHTML=`<h1>Panel prowadzącego</h1><div class="panel"><p class="muted">Ta karta przeglądarki liczy wyniki i musi zostać otwarta przez całą grę. Po odświeżeniu stan wraca z serwera.</p>
  <label class="label">Serwer (baza)</label><input type="text" id="db" value="${API.base}" readonly>
  <label class="label">Kod sali</label><input type="text" id="room" value="${sv}" placeholder="np. SALA1">
  <label class="label">Wariant sali</label><select id="wx"><option value="0">Bez pogody (czysta pajęczyna)</option><option value="1">Z pogodą i prognozą</option></select>
+ <label class="label">Dodatkowe neutralne newsy (poza wprowadzeniem i szokiem popytu)</label><select id="nw"><option value="0">Nie</option><option value="1">Tak</option></select>
  <label class="label">Czas rundy (sekundy)</label><input type="text" id="dur" value="180">
  <p class="small muted">Jeśli sala o tym kodzie już istnieje, zostanie wznowiona bez kasowania danych (wariant i czas rundy wtedy nie zmieniają się).</p><div><button id="create">Utwórz salę / wznów</button></div></div>`;
- $('#create').onclick=createRoom;
+ $('#wx').onchange=()=>{$('#nw').value=$('#wx').value};$('#create').onclick=createRoom;
  if(sv)API.get(`rooms/${sv}/cfg`).then(c=>{if(!c||H.room)return;const st=document.createElement('div');st.className='panel';st.innerHTML=`<h3>Znaleziono salę ${sv}</h3><p class="muted small">Gra może być w toku. Wznowienie nie kasuje żadnych danych.</p><div><button id="resume">Wznów salę ${sv}</button></div>`;app.prepend(st);$('#resume').onclick=createRoom}).catch(()=>{})}
-async function run(){if(H.running)return;H.running=true;render();
+function tools(){if($('#tools'))return;const d=document.createElement('div');d.id='tools';d.style.cssText='position:fixed;right:8px;bottom:8px;display:flex;gap:6px;z-index:5';d.innerHTML='<button class="ghost" id="bk">Kopia zapasowa (JSON)</button><button class="ghost" id="hp">Pomoc awaryjna</button>';document.body.appendChild(d);
+ $('#bk').onclick=async()=>{const all=await API.get(`rooms/${H.room}`);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(all)],{type:'application/json'}));a.download=`kopia_${H.room}_${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;a.click()};
+ $('#hp').onclick=()=>{let p=$('#help');if(p){p.remove();return}p=document.createElement('div');p.id='help';p.className='panel';p.style.cssText='position:fixed;left:8px;right:8px;bottom:56px;max-height:70vh;overflow:auto;z-index:6;box-shadow:0 4px 24px #0004';
+  p.innerHTML=`<h3>Pomoc awaryjna</h3><p class="small"><b>Ta karta się zamknęła / komputer prowadzącego się zawiesił:</b> otwórz panel ponownie (na tym lub innym komputerze), kliknij „Wznów salę ${H.room}”. Stan gry jest w bazie. Po powrocie gracze dostają dodatkowe 45 s na wysłanie planu.</p><p class="small"><b>Gracz zamknął stronę lub komputer się wyłączył:</b> niech otworzy stronę gry i wpisze kod sali oraz swój kod. Wraca do bieżącej rundy.</p><p class="small"><b>Brak internetu u kilku graczy:</b> użyj „+30 s” lub „+2 min”. Brak planu = użyty zostaje poprzedni plan.</p><p class="small"><b>Nic nie pomaga:</b> pobierz „Kopię zapasową (JSON)” i „Pobierz CSV” po zakończeniu rundy, zapisz numer rundy. W razie awarii bazy nowa sala z nowym kodem to nowa gra.</p><div><button id="hpx">Zamknij</button></div>`;document.body.appendChild(p);$('#hpx').onclick=()=>p.remove()}}
+async function run(){if(H.running)return;H.running=true;tools();render();
  while(true){try{await loop()}catch(e){console.log(e);const b=$('#err');if(b)b.textContent='Błąd połączenia, próbuję ponownie…'}await sleep(1500)}}
-async function loop(){const room=H.room;const st=await API.get(`rooms/${room}/state`);H.st=st;{const b=$('#err');if(b)b.textContent=''}
+async function loop(){const room=H.room;const st=await API.get(`rooms/${room}/state`);H.st=st;
+ {const prev=await API.get(`rooms/${room}/hostping`);const nowS=await API.put(`rooms/${room}/hostping`,{'.sv':'timestamp'});
+  if(st.phase==='open'&&typeof prev==='number'&&typeof nowS==='number'&&nowS-prev>10000&&st.deadline<nowS+45000){await API.patch(`rooms/${room}/state`,{deadline:nowS+45000});st.deadline=nowS+45000;H.graceNote=1}}{const b=$('#err');if(b)b.textContent=''}
  const pl=await API.get(`rooms/${room}/players`)||{};H.players=pl;
  if(st.phase==='open'){const plans=await API.get(`rooms/${room}/plans/${st.round}`)||{};H.plans=plans;
   const list=st.players||Object.keys(pl);const done=list.filter(c=>plans[c]).length;H.done=done;H.list=list;
@@ -264,8 +272,8 @@ function render(){const st=H.st;if(!st){return}
  if(st.phase==='open'){const rem=Math.max(0,Math.ceil((st.deadline-API.now())/1000));const miss=(H.list||[]).filter(c=>!(H.plans&&H.plans[c]));
   app.innerHTML=head+`<div class="panel"><h2>${lab}</h2><div class="grid2"><div><div class="label">Plany</div><div class="big">${H.done||0}/${(H.list||[]).length}</div></div><div><div class="label">Pozostało</div><div class="big">${Math.floor(rem/60)}:${String(rem%60).padStart(2,'0')}</div></div></div>
    <div class="label">Jeszcze nie wysłali</div><div class="tags">${miss.sort().map(c=>`<span>${c}</span>`).join('')||'<span class="ok">wszyscy</span>'}</div>
-   <div class="row"><button id="cl">Zamknij rundę teraz</button><button class="ghost" id="ex1">+30 s</button></div></div>`;
-  $('#cl').onclick=()=>closeRound(r);$('#ex1').onclick=()=>API.patch(`rooms/${H.room}/state`,{deadline:st.deadline+30000});return}
+   <div class="row"><button id="cl">Zamknij rundę teraz</button><button class="ghost" id="ex1">+30 s</button><button class="ghost" id="ex2">+2 min</button></div></div>`;
+  $('#cl').onclick=()=>closeRound(r);$('#ex1').onclick=()=>API.patch(`rooms/${H.room}/state`,{deadline:st.deadline+30000});$('#ex2').onclick=()=>API.patch(`rooms/${H.room}/state`,{deadline:st.deadline+120000});return}
  if(st.phase==='closed'||st.phase==='end'){API.get(`rooms/${H.room}/log/${r}`).then(x=>{if(!x)return;
   const T=CROPS.map(k=>`<tr><td>${NAME[k]}</td><td>${x.ha[k]}</td><td>${f1(x.eqHa[k])}</td><td>${f1(x.ptonne[k])}</td><td>${f1(x.profHa[k])}</td></tr>`).join('');
   const top=Object.keys(x.cum).sort((a,b)=>x.cum[b]-x.cum[a]).slice(0,5);const nm=Object.keys(x.missing||{}).length;
